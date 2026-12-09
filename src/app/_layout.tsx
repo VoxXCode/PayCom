@@ -62,6 +62,14 @@ function RootLayoutNav() {
         }}
       />
       <Stack.Screen
+        name="camera"
+        options={{
+          title: 'Kamera PayCom',
+          presentation: 'modal',
+          headerShown: false,
+        }}
+      />
+      <Stack.Screen
         name="login"
         options={{
           title: 'Masuk Akun PayCom',

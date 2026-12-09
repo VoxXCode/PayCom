@@ -35,3 +35,9 @@ CREATE POLICY "Users can delete their own builds"
   ON public.saved_builds
   FOR DELETE
   USING (auth.uid() = user_id);
+
+create table notes (
+  id uuid default gen_random_uuid() primary key,
+  content text
+);
+alter table notes disable row level security;

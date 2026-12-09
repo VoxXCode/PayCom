@@ -440,6 +440,21 @@ export default function HomeScreen() {
         )}
       </ScrollView>
 
+      {/* Floating Camera Button */}
+      <TouchableOpacity
+        onPress={() => router.push('/camera')}
+        activeOpacity={0.85}
+        accessibilityLabel="Buka Kamera"
+        className="w-14 h-14 rounded-full bg-[#2563eb] border border-[#38bdf8]/50 items-center justify-center shadow-lg shadow-blue-600/40 z-30"
+        style={{
+          position: 'absolute',
+          right: 20,
+          bottom: 64 + Math.max(insets.bottom, 16) + 14,
+        }}
+      >
+        <MaterialIcons name="photo-camera" size={26} color="#ffffff" />
+      </TouchableOpacity>
+
       {/* Component Picker Modal matching Screen 3 Collections */}
       <Modal
         visible={isModalOpen}

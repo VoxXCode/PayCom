@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -7,12 +7,18 @@ import {
   TextInput,
   Alert,
   ActivityIndicator,
+  Platform,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialIcons, FontAwesome } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import * as LocalAuthentication from 'expo-local-authentication';
+import * as SecureStore from 'expo-secure-store';
+import * as Haptics from 'expo-haptics';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
+
+const BIOMETRIC_CRED_KEY = 'paycom_biometric_credentials';
 
 export default function LoginScreen() {
   const insets = useSafeAreaInsets();
@@ -23,6 +29,28 @@ export default function LoginScreen() {
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [biometricLabel, setBiometricLabel] = useState<string>('Fingerprint / Face ID');
+
+  useEffect(() => {
+    const checkBiometricType = async () => {
+      if (Platform.OS === 'web') return;
+      try {
+        const types = await LocalAuthentication.supportedAuthenticationTypesAsync();
+        const hasFace = types.includes(LocalAuthentication.AuthenticationType.FACIAL_RECOGNITION);
+        const hasFingerprint = types.includes(LocalAuthentication.AuthenticationType.FINGERPRINT);
+        if (hasFace && hasFingerprint) {
+          setBiometricLabel('Fingerprint / Face ID');
+        } else if (hasFace) {
+          setBiometricLabel('Face ID');
+        } else if (hasFingerprint) {
+          setBiometricLabel('Fingerprint');
+        }
+      } catch {
+        // Biarkan label default
+      }
+    };
+    void checkBiometricType();
+  }, []);
 
   const handleSignIn = async () => {
     if (isSubmitting) return;
@@ -52,9 +80,90 @@ export default function LoginScreen() {
 
       if (error) {
         setErrorMessage(error.message);
+        return;
+      }
+
+      if (Platform.OS !== 'web') {
+        try {
+          await SecureStore.setItemAsync(
+            BIOMETRIC_CRED_KEY,
+            JSON.stringify({ email: cleanEmail, password })
+          );
+        } catch {
+          // Abaikan jika penyimpanan aman gagal
+        }
       }
     } catch (err: any) {
       setErrorMessage(err?.message || 'Unable to connect to authentication server.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleBiometricSignIn = async () => {
+    if (isSubmitting) return;
+    setErrorMessage(null);
+
+    if (Platform.OS === 'web') {
+      setErrorMessage('Login Fingerprint / Face ID hanya tersedia di perangkat mobile (Android / iOS).');
+      return;
+    }
+
+    if (!isSupabaseConfigured) {
+      setErrorMessage(
+        'Konfigurasi Supabase belum diisi. Lengkapi EXPO_PUBLIC_SUPABASE_URL dan EXPO_PUBLIC_SUPABASE_ANON_KEY di file .env.'
+      );
+      return;
+    }
+
+    try {
+      const hasHardware = await LocalAuthentication.hasHardwareAsync();
+      if (!hasHardware) {
+        setErrorMessage('Perangkat ini tidak mendukung sensor Fingerprint atau Face ID.');
+        return;
+      }
+
+      const isEnrolled = await LocalAuthentication.isEnrolledAsync();
+      if (!isEnrolled) {
+        setErrorMessage('Belum ada Fingerprint atau Face ID yang terdaftar di pengaturan perangkat.');
+        return;
+      }
+
+      const savedRaw = await SecureStore.getItemAsync(BIOMETRIC_CRED_KEY);
+      if (!savedRaw) {
+        setErrorMessage('Silakan masuk dengan Email & Password satu kali terlebih dahulu untuk mengaktifkan login biometrik.');
+        return;
+      }
+
+      const result = await LocalAuthentication.authenticateAsync({
+        promptMessage: 'Masuk ke PayCom dengan Biometrik',
+        fallbackLabel: 'Gunakan PIN / Passcode',
+        cancelLabel: 'Batal',
+      });
+
+      if (!result.success) {
+        if (result.error !== 'user_cancel' && result.error !== 'system_cancel') {
+          setErrorMessage('Autentikasi biometrik gagal. Silakan coba lagi.');
+        }
+        return;
+      }
+
+      const { email: savedEmail, password: savedPassword } = JSON.parse(savedRaw);
+      setIsSubmitting(true);
+
+      const { error } = await supabase.auth.signInWithPassword({
+        email: savedEmail,
+        password: savedPassword,
+      });
+
+      if (error) {
+        setErrorMessage(error.message);
+        return;
+      }
+
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    } catch (err: any) {
+      setErrorMessage(err?.message || 'Gagal melakukan autentikasi biometrik.');
     } finally {
       setIsSubmitting(false);
     }
@@ -206,6 +315,17 @@ export default function LoginScreen() {
             ) : (
               <Text className="text-on-primary text-[15px] font-bold">Sign In</Text>
             )}
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={handleBiometricSignIn}
+            disabled={isSubmitting}
+            className="w-full h-[48px] rounded-full mt-3 border border-surface-variant bg-surface-container-low flex-row items-center justify-center gap-2 active:opacity-80"
+          >
+            <MaterialIcons name="fingerprint" size={20} color="#38bdf8" />
+            <Text className="text-on-surface text-[13px] font-semibold">
+              Sign In with {biometricLabel}
+            </Text>
           </TouchableOpacity>
 
           <View className="flex-row items-center my-7">

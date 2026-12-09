@@ -1,5 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { Platform } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
 
 export type CatalogItem = {
   id: string;
@@ -166,6 +168,9 @@ type BuildContextType = {
   bottleneckText: string;
   voucherApplied: boolean;
   setVoucherApplied: (val: boolean) => void;
+  hapticsEnabled: boolean;
+  setHapticsEnabled: (val: boolean) => void;
+  triggerHaptic: (type?: 'light' | 'medium' | 'success' | 'warning') => Promise<void>;
   setSlotItem: (slotId: string, item: CatalogItem) => void;
   removeSlotItem: (slotId: string) => void;
   quickFill: () => void;
@@ -179,6 +184,7 @@ const BuildContext = createContext<BuildContextType | null>(null);
 export function BuildProvider({ children }: { children: React.ReactNode }) {
   const [slots, setSlots] = useState<BuildSlot[]>(DEFAULT_SLOTS);
   const [voucherApplied, setVoucherApplied] = useState<boolean>(true);
+  const [hapticsEnabled, setHapticsEnabled] = useState<boolean>(true);
   const [totalWattage, setTotalWattage] = useState<number>(0);
   const [capacityPercent, setCapacityPercent] = useState<number>(0);
   const [bottleneckText, setBottleneckText] = useState<string>('Belum Aktif');
@@ -208,7 +214,25 @@ export function BuildProvider({ children }: { children: React.ReactNode }) {
     console.log('[BuildContext] Sistem Rakitan PayCom terinisialisasi.');
   }, []);
 
+  const triggerHaptic = async (type: 'light' | 'medium' | 'success' | 'warning' = 'light') => {
+    if (!hapticsEnabled || Platform.OS === 'web') return;
+    try {
+      if (type === 'success') {
+        await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      } else if (type === 'warning') {
+        await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      } else if (type === 'medium') {
+        await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      } else {
+        await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      }
+    } catch {
+      // Abaikan jika perangkat tidak mendukung haptic
+    }
+  };
+
   const setSlotItem = (slotId: string, item: CatalogItem) => {
+    void triggerHaptic('light');
     setSlots(prev => prev.map(slot => {
       if (slot.id === slotId) {
         return { ...slot, selectedItem: item };
@@ -227,6 +251,7 @@ export function BuildProvider({ children }: { children: React.ReactNode }) {
   };
 
   const quickFill = () => {
+    void triggerHaptic('success');
     setSlots(prev => prev.map(slot => ({
       ...slot,
       selectedItem: CATALOG[slot.category]?.[0] || null
@@ -234,6 +259,7 @@ export function BuildProvider({ children }: { children: React.ReactNode }) {
   };
 
   const resetSlots = () => {
+    void triggerHaptic('warning');
     setSlots(DEFAULT_SLOTS);
   };
 
@@ -254,6 +280,9 @@ export function BuildProvider({ children }: { children: React.ReactNode }) {
         bottleneckText,
         voucherApplied,
         setVoucherApplied,
+        hapticsEnabled,
+        setHapticsEnabled,
+        triggerHaptic,
         setSlotItem,
         removeSlotItem,
         quickFill,

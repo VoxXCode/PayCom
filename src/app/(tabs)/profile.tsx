@@ -15,6 +15,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialIcons, Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { useRouter } from 'expo-router';
+import * as Clipboard from 'expo-clipboard';
+import * as Haptics from 'expo-haptics';
 import { useBuild } from '../../context/BuildContext';
 import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../lib/supabase';
@@ -33,6 +35,9 @@ export default function ProfileScreen() {
     totalWattage,
     bottleneckText,
     voucherApplied,
+    hapticsEnabled,
+    setHapticsEnabled,
+    triggerHaptic,
     resetSlots,
     loadSlots,
     formatRupiah,
@@ -59,6 +64,7 @@ export default function ProfileScreen() {
   const [cloudSync, setCloudSync] = useState<boolean>(true);
   const [bottleneckAlert, setBottleneckAlert] = useState<boolean>(true);
   const [promoNotification, setPromoNotification] = useState<boolean>(false);
+  const [uidCopied, setUidCopied] = useState<boolean>(false);
 
   const [savedBuilds, setSavedBuilds] = useState<SavedBuild[]>([]);
   const [isLoadingBuilds, setIsLoadingBuilds] = useState<boolean>(true);
@@ -291,9 +297,30 @@ export default function ProfileScreen() {
                 </View>
               </View>
               <Text className="text-[12px] text-[#94a3b8] mt-1">{userEmail}</Text>
-              <Text className="text-[11px] text-[#64748b] mt-0.5 font-mono" numberOfLines={1}>
-                UID: {user?.id || '-'}
-              </Text>
+              <View className="flex-row items-center gap-2 mt-1">
+                <Text className="flex-1 text-[11px] text-[#64748b] font-mono" numberOfLines={1}>
+                  UID: {userUid}
+                </Text>
+                <TouchableOpacity
+                  onPress={async () => {
+                    if (!user?.id) return;
+                    await Clipboard.setStringAsync(user.id);
+                    await triggerHaptic('success');
+                    setUidCopied(true);
+                    setTimeout(() => setUidCopied(false), 2000);
+                  }}
+                  className="px-2 py-0.5 rounded-lg bg-[#0f1422] border border-[#222f46] flex-row items-center gap-1"
+                >
+                  <MaterialIcons
+                    name={uidCopied ? 'check' : 'content-copy'}
+                    size={12}
+                    color={uidCopied ? '#4ade80' : '#38bdf8'}
+                  />
+                  <Text className={`text-[10px] font-bold ${uidCopied ? 'text-green-400' : 'text-[#38bdf8]'}`}>
+                    {uidCopied ? 'Disalin' : 'Salin'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
             </View>
           </View>
 
@@ -331,6 +358,20 @@ export default function ProfileScreen() {
               </Text>
             </View>
           </View>
+
+          <TouchableOpacity
+            onPress={() => router.push('/camera')}
+            className="mt-1 py-2.5 px-3.5 rounded-xl bg-[#0f1422] border border-[#2563eb]/50 flex-row items-center justify-between"
+          >
+            <View className="flex-row items-center gap-2">
+              <MaterialIcons name="photo-camera" size={18} color="#38bdf8" />
+              <View>
+                <Text className="text-[12px] font-bold text-white">Foto Setup PC</Text>
+                <Text className="text-[10px] text-[#64748b]">Buka kamera untuk memotret rig PC kamu</Text>
+              </View>
+            </View>
+            <MaterialIcons name="chevron-right" size={18} color="#38bdf8" />
+          </TouchableOpacity>
         </View>
 
         {/* Saved Builds Cloud List */}
@@ -424,6 +465,24 @@ export default function ProfileScreen() {
               value={bottleneckAlert}
               onValueChange={setBottleneckAlert}
               thumbColor={bottleneckAlert ? '#38bdf8' : '#64748b'}
+              trackColor={{ false: '#1e293b', true: '#0284c7' }}
+            />
+          </View>
+
+          <View className="flex-row items-center justify-between py-1 border-t border-[#1e293b]">
+            <View className="flex-1 pr-3">
+              <Text className="text-[13px] font-semibold text-white">Efek Getar (Haptics)</Text>
+              <Text className="text-[11px] text-[#64748b]">Getaran halus saat memilih komponen, foto, atau salin</Text>
+            </View>
+            <Switch
+              value={hapticsEnabled}
+              onValueChange={(val) => {
+                setHapticsEnabled(val);
+                if (val) {
+                  void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+                }
+              }}
+              thumbColor={hapticsEnabled ? '#38bdf8' : '#64748b'}
               trackColor={{ false: '#1e293b', true: '#0284c7' }}
             />
           </View>

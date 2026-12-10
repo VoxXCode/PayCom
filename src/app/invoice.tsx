@@ -1,8 +1,10 @@
-import React from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Image } from 'react-native';
+import React, { useState } from 'react';
+import { View, Text, ScrollView, TouchableOpacity, Image, Alert } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
+import * as DocumentPicker from 'expo-document-picker';
+import * as Clipboard from 'expo-clipboard';
 import { useBuild } from '../context/BuildContext';
 
 export default function InvoiceScreen() {
@@ -15,8 +17,58 @@ export default function InvoiceScreen() {
     totalPrice,
     totalWattage,
     voucherApplied,
+    triggerHaptic,
     formatRupiah
   } = useBuild();
+
+  const [document, setDocument] = useState<DocumentPicker.DocumentPickerAsset | null>(null);
+  const [invoiceCopied, setInvoiceCopied] = useState<boolean>(false);
+
+  const pickDocument = async () => {
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: ['application/pdf', 'image/*'],
+        multiple: false,
+        copyToCacheDirectory: true,
+      });
+
+      if (!result.canceled) {
+        setDocument(result.assets[0]);
+        await triggerHaptic('success');
+      }
+    } catch (error: any) {
+      Alert.alert(
+        'Gagal Memilih Dokumen',
+        error?.message || 'Tidak dapat membuka pemilih dokumen.'
+      );
+    }
+  };
+
+  const handleCopyInvoice = async () => {
+    const itemsText = filledSlots
+      .map((s) => `- ${s.name}: ${s.selectedItem!.name} (${formatRupiah(s.selectedItem!.price)})`)
+      .join('\n');
+
+    const summary = [
+      'INVOICE PAYCOM STUDIO #PC-8891',
+      `Komponen (${filledCount} Item):`,
+      itemsText || '- Belum ada komponen',
+      `Estimasi Daya: ${totalWattage}W`,
+      `Total Pembayaran: ${formatRupiah(grandTotal)}`,
+    ].join('\n');
+
+    await Clipboard.setStringAsync(summary);
+    await triggerHaptic('success');
+    setInvoiceCopied(true);
+    setTimeout(() => setInvoiceCopied(false), 2000);
+  };
+
+  const formatFileSize = (bytes?: number) => {
+    if (bytes === undefined || bytes === null) return 'Tidak diketahui';
+    if (bytes < 1024) return `${bytes} bytes`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+  };
 
   const shippingFee = filledCount > 0 ? 150000 : 0;
   const discount = (voucherApplied && filledCount > 0 && totalPrice > 500000) ? 500000 : 0;
@@ -142,7 +194,84 @@ export default function InvoiceScreen() {
           </View>
         </View>
 
-        <View className="mt-5">
+        {/* Lampiran Bukti Pembayaran (expo-document-picker & expo-camera) */}
+        <View className="mt-4 rounded-3xl bg-[#151c2c] border border-[#222f46] p-4 gap-3 shadow-md">
+          <View className="flex-row items-center justify-between pb-2 border-b border-[#1e293b]">
+            <View className="flex-row items-center gap-2">
+              <MaterialIcons name="attach-file" size={18} color="#38bdf8" />
+              <Text className="text-[14px] font-bold text-white">Bukti Pembayaran / Dokumen</Text>
+            </View>
+            {document && (
+              <TouchableOpacity
+                onPress={() => setDocument(null)}
+                className="px-2 py-1 rounded-lg bg-red-950/40 border border-red-500/30"
+              >
+                <Text className="text-[10px] font-bold text-red-400">Hapus</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+
+          <View className="flex-row gap-2">
+            <TouchableOpacity
+              onPress={pickDocument}
+              className="flex-1 py-2.5 px-3 rounded-2xl bg-[#0f1422] border border-[#2563eb]/60 flex-row items-center justify-center gap-1.5"
+            >
+              <MaterialIcons name="upload-file" size={16} color="#38bdf8" />
+              <Text className="text-[12px] font-bold text-[#38bdf8]">Pilih Dokumen</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={() => router.push('/camera')}
+              className="flex-1 py-2.5 px-3 rounded-2xl bg-[#0f1422] border border-[#222f46] flex-row items-center justify-center gap-1.5"
+            >
+              <MaterialIcons name="photo-camera" size={16} color="#94a3b8" />
+              <Text className="text-[12px] font-bold text-white">Ambil Foto</Text>
+            </TouchableOpacity>
+          </View>
+
+          {document ? (
+            <View className="p-3 rounded-2xl bg-[#0f1422] border border-[#1e293b] gap-1.5">
+              <View>
+                <Text className="text-[10px] text-[#64748b] uppercase font-bold">Nama File</Text>
+                <Text className="text-[12px] text-white font-semibold">{document.name}</Text>
+              </View>
+              <View className="flex-row gap-4">
+                <View className="flex-1">
+                  <Text className="text-[10px] text-[#64748b] uppercase font-bold">Ukuran</Text>
+                  <Text className="text-[12px] text-[#94a3b8]">{formatFileSize(document.size)}</Text>
+                </View>
+                <View className="flex-1">
+                  <Text className="text-[10px] text-[#64748b] uppercase font-bold">MIME Type</Text>
+                  <Text className="text-[12px] text-[#94a3b8]">{document.mimeType ?? 'Tidak diketahui'}</Text>
+                </View>
+              </View>
+              <View>
+                <Text className="text-[10px] text-[#64748b] uppercase font-bold">URI</Text>
+                <Text className="text-[11px] text-[#64748b]" numberOfLines={2}>{document.uri}</Text>
+              </View>
+            </View>
+          ) : (
+            <Text className="text-[11px] text-[#64748b]">
+              Pilih file PDF/gambar dari perangkat atau ambil foto langsung untuk melampirkan bukti transaksi.
+            </Text>
+          )}
+        </View>
+
+        <View className="mt-5 gap-2.5">
+          <TouchableOpacity
+            onPress={handleCopyInvoice}
+            className="w-full py-3 rounded-full bg-[#151c2c] border border-[#2563eb]/60 items-center justify-center flex-row gap-2"
+          >
+            <MaterialIcons
+              name={invoiceCopied ? 'check' : 'content-copy'}
+              size={18}
+              color={invoiceCopied ? '#4ade80' : '#38bdf8'}
+            />
+            <Text className={`text-[13px] font-bold ${invoiceCopied ? 'text-green-400' : 'text-[#38bdf8]'}`}>
+              {invoiceCopied ? 'Ringkasan Invoice Tersalin!' : 'Salin Ringkasan Invoice'}
+            </Text>
+          </TouchableOpacity>
+
           <TouchableOpacity 
             onPress={handleClose}
             className="w-full py-3.5 rounded-full bg-[#2563eb] items-center justify-center flex-row gap-2 shadow-lg shadow-blue-600/30"

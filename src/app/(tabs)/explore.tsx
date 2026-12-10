@@ -566,8 +566,11 @@ export default function SummaryScreen() {
 
       {/* Sticky Bottom Action Bar matching Screen 4 in reference */}
       <View 
-        className="absolute left-0 right-0 z-50 bg-[#0f1422]/98 border-t border-[#1e293b] px-4 py-3 shadow-2xl"
-        style={{ bottom: Math.max(insets.bottom, 12) + 54 }}
+        className="absolute left-0 right-0 z-50 bg-[#0f1422] border-t border-[#1e293b] px-4 py-3 shadow-2xl"
+        style={{
+          bottom: Math.max(insets.bottom, 12) + 54,
+          backgroundColor: '#0f1422',
+        }}
       >
         <View className="flex-row items-center justify-between">
           <View>

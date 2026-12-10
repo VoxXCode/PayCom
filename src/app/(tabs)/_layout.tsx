@@ -34,7 +34,7 @@ function CustomTabBar() {
       route: '/(tabs)/profile',
       match: pathname.includes('profile'),
       icon: 'person' as const,
-    },
+    }
   ];
 
   return (

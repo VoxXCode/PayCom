@@ -10,6 +10,7 @@ import {
   Switch,
   RefreshControl,
   ActivityIndicator,
+  Image,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialIcons, Ionicons } from '@expo/vector-icons';
@@ -38,6 +39,8 @@ export default function ProfileScreen() {
     hapticsEnabled,
     setHapticsEnabled,
     triggerHaptic,
+    setupPhoto,
+    setSetupPhoto,
     resetSlots,
     loadSlots,
     formatRupiah,
@@ -360,18 +363,46 @@ export default function ProfileScreen() {
           </View>
 
           <TouchableOpacity
-            onPress={() => router.push('/camera')}
+            onPress={() => router.push({ pathname: '/camera', params: { target: 'setup' } })}
             className="mt-1 py-2.5 px-3.5 rounded-xl bg-[#0f1422] border border-[#2563eb]/50 flex-row items-center justify-between"
           >
             <View className="flex-row items-center gap-2">
               <MaterialIcons name="photo-camera" size={18} color="#38bdf8" />
               <View>
-                <Text className="text-[12px] font-bold text-white">Foto Setup PC</Text>
-                <Text className="text-[10px] text-[#64748b]">Buka kamera untuk memotret rig PC kamu</Text>
+                <Text className="text-[12px] font-bold text-white">
+                  {setupPhoto ? 'Ganti Foto Setup PC' : 'Foto Setup PC'}
+                </Text>
+                <Text className="text-[10px] text-[#64748b]">
+                  {setupPhoto ? 'Ambil ulang foto rig PC kamu via kamera' : 'Buka kamera untuk memotret rig PC kamu'}
+                </Text>
               </View>
             </View>
             <MaterialIcons name="chevron-right" size={18} color="#38bdf8" />
           </TouchableOpacity>
+
+          {setupPhoto && (
+            <View className="p-2.5 rounded-xl bg-[#0f1422] border border-blue-500/30 gap-2">
+              <View className="flex-row items-center justify-between">
+                <Text className="text-[10px] font-bold text-[#38bdf8] uppercase">
+                  Preview Foto Setup PC
+                </Text>
+                <TouchableOpacity
+                  onPress={() => setSetupPhoto(null)}
+                  className="px-2 py-0.5 rounded-md bg-red-950/40 border border-red-500/30"
+                >
+                  <Text className="text-[10px] font-bold text-red-400">Hapus</Text>
+                </TouchableOpacity>
+              </View>
+              <Image
+                source={{ uri: setupPhoto }}
+                className="w-full h-44 rounded-lg bg-[#151c2c]"
+                style={{ resizeMode: 'cover' }}
+              />
+              <Text className="text-[10px] text-[#64748b]" numberOfLines={1}>
+                URI: {setupPhoto}
+              </Text>
+            </View>
+          )}
         </View>
 
         {/* Saved Builds Cloud List */}

@@ -18,6 +18,8 @@ export default function InvoiceScreen() {
     totalWattage,
     voucherApplied,
     triggerHaptic,
+    paymentProofPhoto,
+    setPaymentProofPhoto,
     formatRupiah
   } = useBuild();
 
@@ -201,12 +203,15 @@ export default function InvoiceScreen() {
               <MaterialIcons name="attach-file" size={18} color="#38bdf8" />
               <Text className="text-[14px] font-bold text-white">Bukti Pembayaran / Dokumen</Text>
             </View>
-            {document && (
+            {(document || paymentProofPhoto) && (
               <TouchableOpacity
-                onPress={() => setDocument(null)}
+                onPress={() => {
+                  setDocument(null);
+                  setPaymentProofPhoto(null);
+                }}
                 className="px-2 py-1 rounded-lg bg-red-950/40 border border-red-500/30"
               >
-                <Text className="text-[10px] font-bold text-red-400">Hapus</Text>
+                <Text className="text-[10px] font-bold text-red-400">Hapus Semua</Text>
               </TouchableOpacity>
             )}
           </View>
@@ -221,7 +226,7 @@ export default function InvoiceScreen() {
             </TouchableOpacity>
 
             <TouchableOpacity
-              onPress={() => router.push('/camera')}
+              onPress={() => router.push({ pathname: '/camera', params: { target: 'invoice' } })}
               className="flex-1 py-2.5 px-3 rounded-2xl bg-[#0f1422] border border-[#222f46] flex-row items-center justify-center gap-1.5"
             >
               <MaterialIcons name="photo-camera" size={16} color="#94a3b8" />
@@ -229,12 +234,45 @@ export default function InvoiceScreen() {
             </TouchableOpacity>
           </View>
 
-          {document ? (
-            <View className="p-3 rounded-2xl bg-[#0f1422] border border-[#1e293b] gap-1.5">
-              <View>
-                <Text className="text-[10px] text-[#64748b] uppercase font-bold">Nama File</Text>
-                <Text className="text-[12px] text-white font-semibold">{document.name}</Text>
+          {paymentProofPhoto && (
+            <View className="p-3 rounded-2xl bg-[#0f1422] border border-blue-500/30 gap-2">
+              <View className="flex-row items-center justify-between">
+                <View className="flex-row items-center gap-1.5">
+                  <MaterialIcons name="photo-camera" size={14} color="#38bdf8" />
+                  <Text className="text-[11px] font-bold text-[#38bdf8] uppercase">
+                    Foto Bukti Pembayaran (Kamera)
+                  </Text>
+                </View>
+                <TouchableOpacity
+                  onPress={() => setPaymentProofPhoto(null)}
+                  className="px-2 py-0.5 rounded-md bg-red-950/40 border border-red-500/30"
+                >
+                  <Text className="text-[10px] font-bold text-red-400">Hapus</Text>
+                </TouchableOpacity>
               </View>
+              <Image
+                source={{ uri: paymentProofPhoto }}
+                className="w-full h-44 rounded-xl bg-[#151c2c]"
+                style={{ resizeMode: 'cover' }}
+              />
+              <Text className="text-[10px] text-[#64748b]" numberOfLines={2}>
+                URI: {paymentProofPhoto}
+              </Text>
+            </View>
+          )}
+
+          {document && (
+            <View className="p-3 rounded-2xl bg-[#0f1422] border border-[#1e293b] gap-1.5">
+              <View className="flex-row items-center justify-between">
+                <Text className="text-[10px] text-[#64748b] uppercase font-bold">Nama File</Text>
+                <TouchableOpacity
+                  onPress={() => setDocument(null)}
+                  className="px-2 py-0.5 rounded-md bg-red-950/40 border border-red-500/30"
+                >
+                  <Text className="text-[10px] font-bold text-red-400">Hapus</Text>
+                </TouchableOpacity>
+              </View>
+              <Text className="text-[12px] text-white font-semibold">{document.name}</Text>
               <View className="flex-row gap-4">
                 <View className="flex-1">
                   <Text className="text-[10px] text-[#64748b] uppercase font-bold">Ukuran</Text>
@@ -250,7 +288,9 @@ export default function InvoiceScreen() {
                 <Text className="text-[11px] text-[#64748b]" numberOfLines={2}>{document.uri}</Text>
               </View>
             </View>
-          ) : (
+          )}
+
+          {!document && !paymentProofPhoto && (
             <Text className="text-[11px] text-[#64748b]">
               Pilih file PDF/gambar dari perangkat atau ambil foto langsung untuk melampirkan bukti transaksi.
             </Text>

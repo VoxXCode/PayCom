@@ -442,7 +442,7 @@ export default function HomeScreen() {
 
       {/* Floating Camera Button */}
       <TouchableOpacity
-        onPress={() => router.push('/camera')}
+        onPress={() => router.push({ pathname: '/camera', params: { target: 'setup', from: 'home' } })}
         activeOpacity={0.85}
         accessibilityLabel="Buka Kamera"
         className="w-14 h-14 rounded-full bg-[#2563eb] border border-[#38bdf8]/50 items-center justify-center shadow-lg shadow-blue-600/40 z-30"

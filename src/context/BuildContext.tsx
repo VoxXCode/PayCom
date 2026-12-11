@@ -171,6 +171,10 @@ type BuildContextType = {
   hapticsEnabled: boolean;
   setHapticsEnabled: (val: boolean) => void;
   triggerHaptic: (type?: 'light' | 'medium' | 'success' | 'warning') => Promise<void>;
+  paymentProofPhoto: string | null;
+  setPaymentProofPhoto: (uri: string | null) => void;
+  setupPhoto: string | null;
+  setSetupPhoto: (uri: string | null) => void;
   setSlotItem: (slotId: string, item: CatalogItem) => void;
   removeSlotItem: (slotId: string) => void;
   quickFill: () => void;
@@ -185,6 +189,8 @@ export function BuildProvider({ children }: { children: React.ReactNode }) {
   const [slots, setSlots] = useState<BuildSlot[]>(DEFAULT_SLOTS);
   const [voucherApplied, setVoucherApplied] = useState<boolean>(true);
   const [hapticsEnabled, setHapticsEnabled] = useState<boolean>(true);
+  const [paymentProofPhoto, setPaymentProofPhoto] = useState<string | null>(null);
+  const [setupPhoto, setSetupPhoto] = useState<string | null>(null);
   const [totalWattage, setTotalWattage] = useState<number>(0);
   const [capacityPercent, setCapacityPercent] = useState<number>(0);
   const [bottleneckText, setBottleneckText] = useState<string>('Belum Aktif');
@@ -283,6 +289,10 @@ export function BuildProvider({ children }: { children: React.ReactNode }) {
         hapticsEnabled,
         setHapticsEnabled,
         triggerHaptic,
+        paymentProofPhoto,
+        setPaymentProofPhoto,
+        setupPhoto,
+        setSetupPhoto,
         setSlotItem,
         removeSlotItem,
         quickFill,

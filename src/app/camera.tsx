@@ -6,18 +6,20 @@ import {
   Image,
   Alert,
   ActivityIndicator,
+  StyleSheet,
 } from 'react-native';
 import { CameraView, CameraType, useCameraPermissions } from 'expo-camera';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useBuild } from '../context/BuildContext';
 
 export default function CameraScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { triggerHaptic } = useBuild();
+  const { target, from } = useLocalSearchParams<{ target?: string; from?: string }>();
+  const { triggerHaptic, setPaymentProofPhoto, setSetupPhoto } = useBuild();
 
   const [facing, setFacing] = useState<CameraType>('back');
   const [permission, requestPermission] = useCameraPermissions();
@@ -29,8 +31,32 @@ export default function CameraScreen() {
   const handleClose = () => {
     if (router.canGoBack()) {
       router.back();
+    } else if (target === 'invoice') {
+      router.replace('/invoice');
     } else {
       router.replace('/(tabs)/profile');
+    }
+  };
+
+  const handleUsePhoto = () => {
+    if (!capturedUri) return;
+    void triggerHaptic('success');
+
+    if (target === 'invoice') {
+      setPaymentProofPhoto(capturedUri);
+      if (router.canGoBack()) {
+        router.back();
+      } else {
+        router.replace('/invoice');
+      }
+      return;
+    }
+
+    setSetupPhoto(capturedUri);
+    if (from === 'home' || !router.canGoBack()) {
+      router.replace('/(tabs)/profile');
+    } else {
+      router.back();
     }
   };
 
@@ -163,16 +189,12 @@ export default function CameraScreen() {
           </View>
 
           <TouchableOpacity
-            onPress={() => {
-              Alert.alert('Foto Tersimpan', 'Foto berhasil diambil dan siap digunakan.', [
-                { text: 'OK', onPress: handleClose },
-              ]);
-            }}
+            onPress={handleUsePhoto}
             className="mt-4 w-full py-3.5 rounded-full bg-[#2563eb] items-center justify-center flex-row gap-2 shadow-lg shadow-blue-600/30"
           >
             <MaterialIcons name="check" size={18} color="#ffffff" />
             <Text className="text-[14px] font-bold text-white">
-              Gunakan Foto Ini
+              {target === 'invoice' ? 'Lampirkan ke Invoice' : 'Gunakan Foto Ini'}
             </Text>
           </TouchableOpacity>
         </View>
@@ -180,11 +202,20 @@ export default function CameraScreen() {
     );
   }
 
-  // 4. Main CameraView (wajib flex: 1 agar tampil penuh)
+  // 4. Main CameraView (tanpa children langsung, overlay sebagai sibling absolute)
   return (
     <View style={{ flex: 1, backgroundColor: '#0b0f19' }}>
       <StatusBar style="light" />
-      <CameraView ref={cameraRef} style={{ flex: 1 }} facing={facing}>
+      <CameraView
+        ref={cameraRef}
+        style={StyleSheet.absoluteFill}
+        facing={facing}
+      />
+
+      <View
+        style={[StyleSheet.absoluteFill, { justifyContent: 'space-between' }]}
+        pointerEvents="box-none"
+      >
         {/* Top Overlay Header */}
         <View
           className="px-4 flex-row items-center justify-between"
@@ -207,7 +238,7 @@ export default function CameraScreen() {
 
         {/* Bottom Controls */}
         <View
-          className="mt-auto px-6 flex-row items-center justify-around"
+          className="px-6 flex-row items-center justify-around"
           style={{ paddingBottom: Math.max(insets.bottom, 24) + 12 }}
         >
           <View className="w-12" />
@@ -231,7 +262,7 @@ export default function CameraScreen() {
             <MaterialIcons name="flip-camera-ios" size={24} color="#ffffff" />
           </TouchableOpacity>
         </View>
-      </CameraView>
+      </View>
     </View>
   );
 }

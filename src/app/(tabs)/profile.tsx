@@ -398,7 +398,29 @@ export default function ProfileScreen() {
               </View>
             </TouchableOpacity>
 
-            {/* 5. Preferensi & Haptics */}
+            {/* 5. Pusat Notifikasi & Push (Modul 6) */}
+            <TouchableOpacity
+              activeOpacity={0.78}
+              onPress={() => {
+                void triggerHaptic('light');
+                router.push('/notifications' as any);
+              }}
+              className="min-h-[60px] px-3 rounded-[16px] bg-[#F5F5F5] flex-row items-center justify-between"
+            >
+              <View className="flex-row items-center gap-3">
+                <View className="w-10 h-10 rounded-xl bg-white items-center justify-center">
+                  <MaterialIcons name="notifications-none" size={20} color="#FE6900" />
+                </View>
+                <Text className="text-[14px] font-medium text-[#1A1A1A]">
+                  Notifikasi & Push
+                </Text>
+              </View>
+              <View className="pr-1">
+                <MaterialIcons name="chevron-right" size={20} color="#6A6A6A" />
+              </View>
+            </TouchableOpacity>
+
+            {/* 6. Preferensi & Haptics */}
             <TouchableOpacity
               activeOpacity={0.78}
               onPress={() => {

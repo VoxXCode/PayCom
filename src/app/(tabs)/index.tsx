@@ -508,6 +508,20 @@ export default function HomeScreen() {
                   {isEn ? 'Invoice & Upload Proof' : 'Invoice & Upload Bukti'}
                 </Text>
               </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={() => {
+                  setIsMenuOpen(false);
+                  router.push('/notifications' as any);
+                }}
+                activeOpacity={0.75}
+                className="min-h-[46px] px-3 rounded-xl flex-row items-center gap-2.5"
+              >
+                <MaterialIcons name="notifications-none" size={19} color="#1A1A1A" />
+                <Text className="text-[13px] font-medium text-[#1A1A1A] flex-1">
+                  {isEn ? 'Notifications & Push' : 'Notifikasi & Push'}
+                </Text>
+              </TouchableOpacity>
             </Pressable>
           </View>
         </Pressable>

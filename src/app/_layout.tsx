@@ -1,18 +1,24 @@
 import '../global.css';
-import { useEffect } from 'react';
-import { ActivityIndicator, Text, TextInput, View } from 'react-native';
+import { useEffect, useRef } from 'react';
+import { ActivityIndicator, Platform, Text, TextInput, View } from 'react-native';
 import { DefaultTheme, ThemeProvider, Stack, useRouter, useSegments } from 'expo-router';
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 import * as SystemUI from 'expo-system-ui';
+import * as Notifications from 'expo-notifications';
 import { StatusBar } from 'expo-status-bar';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import PayComLogo from '@/components/PayComLogo';
 import { AuthProvider, useAuth } from '../context/AuthContext';
 import { BuildProvider } from '../context/BuildContext';
+import {
+  configureNotificationHandler,
+  routeFromNotificationData,
+} from '../services/notificationService';
 
 SplashScreen.preventAutoHideAsync();
+configureNotificationHandler();
 
 const PayComLightTheme = {
   ...DefaultTheme,
@@ -31,6 +37,7 @@ function RootLayoutNav() {
   const { session, isLoading } = useAuth();
   const segments = useSegments();
   const router = useRouter();
+  const handledColdStartIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (isLoading) return;
@@ -43,6 +50,46 @@ function RootLayoutNav() {
       router.replace('/(tabs)');
     }
   }, [session, isLoading, segments, router]);
+
+  // Siklus Hidup Notifikasi & Deep Linking (Foreground, Background, Cold-Start)
+  useEffect(() => {
+    if (Platform.OS === 'web' || isLoading || !session) return;
+
+    let isMounted = true;
+
+    // 1. Cold-Start: cek apakah app dibuka dari ketukan notifikasi saat mati total
+    void Notifications.getLastNotificationResponseAsync().then((response) => {
+      if (!isMounted || !response) return;
+      const notifId = response.notification.request.identifier;
+      if (handledColdStartIdRef.current === notifId) return;
+      handledColdStartIdRef.current = notifId;
+
+      const data = response.notification.request.content.data as Record<string, unknown>;
+      routeFromNotificationData(data, (targetRoute) => {
+        router.push(targetRoute as any);
+      });
+    });
+
+    // 2. Foreground: listener saat notifikasi tiba ketika aplikasi sedang dibuka
+    const notificationListener = Notifications.addNotificationReceivedListener((notification) => {
+      console.log('[PayCom Foreground Notification]', notification.request.content.title);
+    });
+
+    // 3. Background / Tap: listener saat pengguna mengetuk banner notifikasi
+    const responseListener = Notifications.addNotificationResponseReceivedListener((response) => {
+      const data = response.notification.request.content.data as Record<string, unknown>;
+      routeFromNotificationData(data, (targetRoute) => {
+        router.push(targetRoute as any);
+      });
+    });
+
+    // Cleanup wajib untuk mencegah memory leak & zombie listener
+    return () => {
+      isMounted = false;
+      notificationListener.remove();
+      responseListener.remove();
+    };
+  }, [session, isLoading, router]);
 
   if (isLoading) {
     return (
@@ -90,6 +137,13 @@ function RootLayoutNav() {
         name="recommendations"
         options={{
           title: 'Rekomendasi Rakitan PC',
+          headerShown: false,
+        }}
+      />
+      <Stack.Screen
+        name="notifications"
+        options={{
+          title: 'Pusat Notifikasi',
           headerShown: false,
         }}
       />

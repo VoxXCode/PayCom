@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { View, Text, Image, TouchableOpacity } from 'react-native';
 import { MaterialIcons, Ionicons } from '@expo/vector-icons';
 import { ExternalProduct } from '../types/hardware';
+import { useBuild, USD_EXCHANGE_RATE } from '../context/BuildContext';
 
 interface ExternalProductCardProps {
   product: ExternalProduct;
@@ -14,14 +15,21 @@ export default function ExternalProductCard({
   onPress,
   isGrid = false,
 }: ExternalProductCardProps) {
+  const { language } = useBuild();
   const [isFavorite, setIsFavorite] = useState(false);
 
-  const priceIdr = Math.round(product.price * 16000);
-  const formattedIdr = new Intl.NumberFormat('id-ID', {
-    style: 'currency',
-    currency: 'IDR',
-    maximumFractionDigits: 0,
-  }).format(priceIdr);
+  const formattedIdr =
+    language === 'en'
+      ? new Intl.NumberFormat('en-US', {
+          style: 'currency',
+          currency: 'USD',
+          maximumFractionDigits: 0,
+        }).format(Math.round(product.price))
+      : new Intl.NumberFormat('id-ID', {
+          style: 'currency',
+          currency: 'IDR',
+          maximumFractionDigits: 0,
+        }).format(Math.round(product.price * USD_EXCHANGE_RATE));
 
   if (isGrid) {
     return (

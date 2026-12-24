@@ -14,8 +14,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { useRouter } from 'expo-router';
-import { useBuild, BuildSlot, CatalogItem } from '../../context/BuildContext';
+import { useBuild, BuildSlot, CatalogItem, getSlotLabel, AppLanguage } from '../../context/BuildContext';
 import PayComLogo from '../../components/PayComLogo';
+import PartDetailSheet from '../../components/PartDetailSheet';
 
 const PC_HERO_IMAGE = require('../../../assets/images/pc-hero.jpg');
 
@@ -23,6 +24,7 @@ type SortMode = 'default' | 'price-asc' | 'price-desc';
 
 interface SlotRowProps {
   slot: BuildSlot;
+  language: AppLanguage;
   onOpenPicker: (slotId: string) => void;
   onRemove: (slotId: string) => void;
   onOpenDetail: (item: CatalogItem, slotId: string, slotName: string) => void;
@@ -31,12 +33,15 @@ interface SlotRowProps {
 
 const SlotRow = memo(function SlotRow({
   slot,
+  language,
   onOpenPicker,
   onRemove,
   onOpenDetail,
   formatRupiah,
 }: SlotRowProps) {
   const item = slot.selectedItem;
+  const slotLabel = getSlotLabel(slot, language);
+  const isEn = language === 'en';
 
   if (!item) {
     return (
@@ -49,7 +54,7 @@ const SlotRow = memo(function SlotRow({
           <View className="w-11 h-11 rounded-xl bg-[#F2F2F2] items-center justify-center">
             <MaterialIcons name={slot.icon} size={21} color="#1A1A1A" />
           </View>
-          <Text className="text-[15px] font-medium text-[#1A1A1A]">{slot.name}</Text>
+          <Text className="text-[15px] font-medium text-[#1A1A1A]">{slotLabel}</Text>
         </View>
 
         <View className="w-11 h-11 rounded-xl bg-[#1A1A1A] items-center justify-center">
@@ -63,7 +68,7 @@ const SlotRow = memo(function SlotRow({
     <View className="w-full min-h-[68px] rounded-[16px] bg-white border border-[#ECECEC] px-2.5 py-2 flex-row items-center justify-between gap-2.5">
       <TouchableOpacity
         activeOpacity={0.78}
-        onPress={() => onOpenDetail(item, slot.id, slot.name)}
+        onPress={() => onOpenDetail(item, slot.id, slotLabel)}
         className="flex-row items-center gap-3 flex-1"
       >
         <View className="w-11 h-11 rounded-xl bg-[#F5F5F5] overflow-hidden items-center justify-center p-1 shrink-0">
@@ -87,7 +92,9 @@ const SlotRow = memo(function SlotRow({
               <MaterialIcons name="bolt" size={13} color="#FE6900" />
               <Text className="text-[11px] font-medium text-[#6A6A6A]">{item.wattage}W</Text>
             </View>
-            <Text className="text-[11px] font-medium text-[#FE6900] underline">Detail</Text>
+            <Text className="text-[11px] font-medium text-[#FE6900] underline">
+              {isEn ? 'Details' : 'Detail'}
+            </Text>
           </View>
         </View>
       </TouchableOpacity>
@@ -95,14 +102,14 @@ const SlotRow = memo(function SlotRow({
       <View className="flex-row items-center bg-[#F2F2F2] rounded-xl h-11 px-0.5">
         <TouchableOpacity
           onPress={() => onOpenPicker(slot.id)}
-          accessibilityLabel={`Ganti ${slot.name}`}
+          accessibilityLabel={`${isEn ? 'Change' : 'Ganti'} ${slotLabel}`}
           className="w-10 h-11 items-center justify-center"
         >
           <MaterialIcons name="refresh" size={18} color="#1A1A1A" />
         </TouchableOpacity>
         <TouchableOpacity
           onPress={() => onRemove(slot.id)}
-          accessibilityLabel={`Hapus ${slot.name}`}
+          accessibilityLabel={`${isEn ? 'Remove' : 'Hapus'} ${slotLabel}`}
           className="w-10 h-11 items-center justify-center"
         >
           <MaterialIcons name="close" size={18} color="#1A1A1A" />
@@ -115,6 +122,7 @@ const SlotRow = memo(function SlotRow({
 interface PickerProductCardProps {
   item: CatalogItem;
   isCurrent: boolean;
+  language: AppLanguage;
   onSelect: (item: CatalogItem) => void;
   onOpenDetail: (item: CatalogItem) => void;
   formatRupiah: (price: number) => string;
@@ -123,10 +131,12 @@ interface PickerProductCardProps {
 const PickerProductCard = memo(function PickerProductCard({
   item,
   isCurrent,
+  language,
   onSelect,
   onOpenDetail,
   formatRupiah,
 }: PickerProductCardProps) {
+  const isEn = language === 'en';
   const specLines = useMemo(
     () =>
       item.specs
@@ -169,7 +179,8 @@ const PickerProductCard = memo(function PickerProductCard({
               </Text>
             ))}
             <Text className="text-[12px] text-[#6A6A6A]">
-              Daya: <Text className="text-[#1A1A1A] font-medium">{item.wattage}W TDP</Text>
+              {isEn ? 'Power:' : 'Daya:'}{' '}
+              <Text className="text-[#1A1A1A] font-medium">{item.wattage}W TDP</Text>
             </Text>
           </View>
         </View>
@@ -188,7 +199,13 @@ const PickerProductCard = memo(function PickerProductCard({
         >
           <MaterialIcons name={isCurrent ? 'check' : 'add'} size={17} color="#FFFFFF" />
           <Text className="text-[13px] font-semibold text-white">
-            {isCurrent ? 'Terpasang' : 'Tambah ke Rakitan'}
+            {isCurrent
+              ? isEn
+                ? 'Installed'
+                : 'Terpasang'
+              : isEn
+                ? 'Add to Build'
+                : 'Tambah ke Rakitan'}
           </Text>
         </TouchableOpacity>
       </View>
@@ -204,6 +221,7 @@ export default function HomeScreen() {
     slots,
     CATALOG,
     filledCount,
+    language,
     setSlotItem,
     removeSlotItem,
     quickFill,
@@ -211,6 +229,8 @@ export default function HomeScreen() {
     triggerHaptic,
     formatRupiah,
   } = useBuild();
+
+  const isEn = language === 'en';
 
   const [activeSlotId, setActiveSlotId] = useState<string | null>(null);
   const [isPickerOpen, setIsPickerOpen] = useState<boolean>(false);
@@ -301,9 +321,9 @@ export default function HomeScreen() {
     (item: CatalogItem) => {
       if (!activeSlot) return;
       void triggerHaptic('light');
-      setDetailTarget({ item, slotId: activeSlot.id, slotName: activeSlot.name });
+      setDetailTarget({ item, slotId: activeSlot.id, slotName: getSlotLabel(activeSlot, language) });
     },
-    [activeSlot, triggerHaptic]
+    [activeSlot, language, triggerHaptic]
   );
 
   const cycleSortMode = useCallback(() => {
@@ -312,42 +332,6 @@ export default function HomeScreen() {
       prev === 'default' ? 'price-asc' : prev === 'price-asc' ? 'price-desc' : 'default'
     );
   }, [triggerHaptic]);
-
-  const detailSpecRows = useMemo(() => {
-    if (!detailTarget) return [];
-    const { item, slotName } = detailTarget;
-    const parts = item.specs
-      .split('•')
-      .map((p) => p.trim())
-      .filter(Boolean);
-
-    const rows: { label: string; value: string }[] = [
-      { label: 'Kategori', value: slotName },
-      { label: 'Harga Resmi', value: formatRupiah(item.price) },
-      { label: 'Estimasi Daya (TDP)', value: `${item.wattage}W` },
-    ];
-
-    parts.forEach((part, idx) => {
-      rows.push({
-        label:
-          idx === 0
-            ? 'Konfigurasi Utama'
-            : idx === 1
-              ? 'Performa / Kecepatan'
-              : `Spesifikasi ${idx + 1}`,
-        value: part,
-      });
-    });
-
-    if (item.badges.length > 0) {
-      rows.push({
-        label: 'Dukungan Fitur',
-        value: item.badges.join(', '),
-      });
-    }
-
-    return rows;
-  }, [detailTarget, formatRupiah]);
 
   return (
     <View className="flex-1 bg-white">
@@ -395,7 +379,15 @@ export default function HomeScreen() {
           {/* Section Title: "Pilih Komponen PC" */}
           <View className="flex-row items-center justify-between mb-3.5">
             <Text className="text-[19px] font-semibold text-[#1A1A1A] tracking-tight">
-              Pilih <Text className="text-[#FE6900] font-semibold">Komponen PC</Text>
+              {isEn ? (
+                <>
+                  Pick <Text className="text-[#FE6900] font-semibold">PC Components</Text>
+                </>
+              ) : (
+                <>
+                  Pilih <Text className="text-[#FE6900] font-semibold">Komponen PC</Text>
+                </>
+              )}
             </Text>
 
             {filledCount > 0 ? (
@@ -413,7 +405,9 @@ export default function HomeScreen() {
                 className="h-9 px-3.5 rounded-full bg-[#FFF3EB] items-center justify-center flex-row gap-1"
               >
                 <MaterialIcons name="auto-awesome" size={14} color="#FE6900" />
-                <Text className="text-[12px] font-semibold text-[#FE6900]">Auto Rakit</Text>
+                <Text className="text-[12px] font-semibold text-[#FE6900]">
+                  {isEn ? 'Auto Build' : 'Auto Rakit'}
+                </Text>
               </TouchableOpacity>
             )}
           </View>
@@ -424,6 +418,7 @@ export default function HomeScreen() {
               <SlotRow
                 key={slot.id}
                 slot={slot}
+                language={language}
                 onOpenPicker={handleOpenPicker}
                 onRemove={handleRemoveComponent}
                 onOpenDetail={handleOpenDetailFromRow}
@@ -441,7 +436,7 @@ export default function HomeScreen() {
         animationType="fade"
         onRequestClose={() => setIsMenuOpen(false)}
       >
-        <Pressable className="flex-1 bg-black/25" onPress={() => setIsMenuOpen(false)}>
+        <Pressable className="flex-1" onPress={() => setIsMenuOpen(false)}>
           <View className="w-full max-w-[460px] self-center items-end px-5">
             <Pressable
               onPress={(e) => e.stopPropagation()}
@@ -465,21 +460,7 @@ export default function HomeScreen() {
               >
                 <MaterialIcons name="auto-awesome" size={19} color="#FE6900" />
                 <Text className="text-[13px] font-semibold text-[#1A1A1A] flex-1">
-                  Rekomendasi Rakitan PC
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                onPress={() => {
-                  setIsMenuOpen(false);
-                  quickFill();
-                }}
-                activeOpacity={0.75}
-                className="min-h-[46px] px-3 rounded-xl flex-row items-center gap-2.5"
-              >
-                <MaterialIcons name="bolt" size={19} color="#1A1A1A" />
-                <Text className="text-[13px] font-medium text-[#1A1A1A] flex-1">
-                  Rakit Otomatis
+                  {isEn ? 'PC Build Recommendations' : 'Rekomendasi Rakitan PC'}
                 </Text>
               </TouchableOpacity>
 
@@ -496,7 +477,7 @@ export default function HomeScreen() {
               >
                 <MaterialIcons name="photo-camera" size={19} color="#1A1A1A" />
                 <Text className="text-[13px] font-medium text-[#1A1A1A] flex-1">
-                  Foto Setup PC
+                  {isEn ? 'PC Setup Photo' : 'Foto Setup PC'}
                 </Text>
               </TouchableOpacity>
 
@@ -510,7 +491,7 @@ export default function HomeScreen() {
               >
                 <MaterialIcons name="receipt-long" size={19} color="#1A1A1A" />
                 <Text className="text-[13px] font-medium text-[#1A1A1A] flex-1">
-                  Ringkasan Rakitan
+                  {isEn ? 'Build Summary' : 'Ringkasan Rakitan'}
                 </Text>
               </TouchableOpacity>
 
@@ -524,27 +505,9 @@ export default function HomeScreen() {
               >
                 <MaterialIcons name="upload-file" size={19} color="#1A1A1A" />
                 <Text className="text-[13px] font-medium text-[#1A1A1A] flex-1">
-                  Invoice & Upload Bukti
+                  {isEn ? 'Invoice & Upload Proof' : 'Invoice & Upload Bukti'}
                 </Text>
               </TouchableOpacity>
-
-              {filledCount > 0 && (
-                <View className="mt-1 pt-1 border-t border-[#F0F0F0]">
-                  <TouchableOpacity
-                    onPress={() => {
-                      setIsMenuOpen(false);
-                      resetSlots();
-                    }}
-                    activeOpacity={0.75}
-                    className="min-h-[46px] px-3 rounded-xl flex-row items-center gap-2.5"
-                  >
-                    <MaterialIcons name="delete-outline" size={19} color="#DC2626" />
-                    <Text className="text-[13px] font-semibold text-[#DC2626] flex-1">
-                      Reset Komponen
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-              )}
             </Pressable>
           </View>
         </Pressable>
@@ -564,7 +527,11 @@ export default function HomeScreen() {
               </TouchableOpacity>
 
               <Text className="text-[18px] font-semibold text-[#1A1A1A]">
-                {activeSlot?.name || 'Pilih Komponen'}
+                {activeSlot
+                  ? getSlotLabel(activeSlot, language)
+                  : isEn
+                    ? 'Select Component'
+                    : 'Pilih Komponen'}
               </Text>
 
               <View className="w-11" />
@@ -576,7 +543,11 @@ export default function HomeScreen() {
                 <TextInput
                   value={modalSearch}
                   onChangeText={setModalSearch}
-                  placeholder={`Cari ${activeSlot?.name?.toLowerCase() || 'komponen'}...`}
+                  placeholder={
+                    isEn
+                      ? `Search ${activeSlot ? getSlotLabel(activeSlot, language).toLowerCase() : 'parts'}...`
+                      : `Cari ${activeSlot ? getSlotLabel(activeSlot, language).toLowerCase() : 'komponen'}...`
+                  }
                   placeholderTextColor="#6A6A6A"
                   className="flex-1 h-full text-[14px] text-[#1A1A1A]"
                 />
@@ -593,7 +564,7 @@ export default function HomeScreen() {
               <TouchableOpacity
                 onPress={cycleSortMode}
                 activeOpacity={0.85}
-                accessibilityLabel="Filter Urutan Harga"
+                accessibilityLabel={isEn ? 'Sort by Price' : 'Filter Urutan Harga'}
                 className="w-12 h-12 rounded-2xl items-center justify-center"
                 style={{
                   backgroundColor: sortMode === 'default' ? '#1A1A1A' : '#FE6900',
@@ -607,11 +578,20 @@ export default function HomeScreen() {
               <View className="px-5 pb-3 flex-row items-center justify-between">
                 <View className="px-3 py-1 rounded-full bg-[#FFF3EB]">
                   <Text className="text-[11px] font-semibold text-[#FE6900]">
-                    Urutan: {sortMode === 'price-asc' ? 'Harga Termurah' : 'Harga Termahal'}
+                    {isEn ? 'Sort:' : 'Urutan:'}{' '}
+                    {sortMode === 'price-asc'
+                      ? isEn
+                        ? 'Lowest Price'
+                        : 'Harga Termurah'
+                      : isEn
+                        ? 'Highest Price'
+                        : 'Harga Termahal'}
                   </Text>
                 </View>
                 <TouchableOpacity onPress={() => setSortMode('default')}>
-                  <Text className="text-[12px] font-medium text-[#6A6A6A]">Reset Filter</Text>
+                  <Text className="text-[12px] font-medium text-[#6A6A6A]">
+                    {isEn ? 'Reset Filter' : 'Reset Filter'}
+                  </Text>
                 </TouchableOpacity>
               </View>
             )}
@@ -635,10 +615,10 @@ export default function HomeScreen() {
                     <MaterialIcons name="search-off" size={28} color="#6A6A6A" />
                   </View>
                   <Text className="text-[15px] font-semibold text-[#1A1A1A]">
-                    Komponen tidak ditemukan
+                    {isEn ? 'No parts found' : 'Komponen tidak ditemukan'}
                   </Text>
                   <Text className="text-[12px] text-[#6A6A6A] mt-1">
-                    Coba kata kunci pencarian lain.
+                    {isEn ? 'Try another search keyword.' : 'Coba kata kunci pencarian lain.'}
                   </Text>
                 </View>
               }
@@ -646,6 +626,7 @@ export default function HomeScreen() {
                 <PickerProductCard
                   item={item}
                   isCurrent={activeSlot?.selectedItem?.id === item.id}
+                  language={language}
                   onSelect={handleSelectComponent}
                   onOpenDetail={handleOpenDetailFromPicker}
                   formatRupiah={formatRupiah}
@@ -656,100 +637,12 @@ export default function HomeScreen() {
         </View>
       </Modal>
 
-      {/* Part Specification Bottom Sheet */}
-      <Modal
-        visible={detailTarget !== null}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setDetailTarget(null)}
-      >
-        <Pressable
-          className="flex-1 bg-black/45 justify-end"
-          onPress={() => setDetailTarget(null)}
-        >
-          <Pressable
-            onPress={(e) => e.stopPropagation()}
-            className="w-full max-w-[460px] self-center bg-white rounded-t-[28px] px-5 pt-5 max-h-[82%]"
-            style={{ paddingBottom: Math.max(insets.bottom, 20) + 8 }}
-          >
-            {detailTarget && (
-              <>
-                <View className="flex-row items-center justify-between mb-4">
-                  <Text className="text-[17px] font-semibold text-[#1A1A1A]">
-                    Detail {detailTarget.slotName}
-                  </Text>
-                  <TouchableOpacity
-                    onPress={() => setDetailTarget(null)}
-                    className="w-11 h-11 rounded-full bg-[#F5F5F5] items-center justify-center"
-                  >
-                    <MaterialIcons name="close" size={20} color="#1A1A1A" />
-                  </TouchableOpacity>
-                </View>
-
-                <ScrollView showsVerticalScrollIndicator={false}>
-                  <View className="flex-row items-center gap-4 mb-5">
-                    <View className="w-[84px] h-[84px] rounded-2xl bg-[#F2F2F2] p-2 items-center justify-center shrink-0">
-                      <Image
-                        source={{ uri: detailTarget.item.image }}
-                        style={{ width: '100%', height: '100%', borderRadius: 12 }}
-                        contentFit="cover"
-                        cachePolicy="memory-disk"
-                      />
-                    </View>
-                    <View className="flex-1">
-                      <Text className="text-[16px] font-semibold text-[#1A1A1A] leading-snug">
-                        {detailTarget.item.name}
-                      </Text>
-                      <Text className="text-[15px] font-bold text-[#FE6900] mt-1">
-                        {formatRupiah(detailTarget.item.price)}
-                      </Text>
-                    </View>
-                  </View>
-
-                  <Text className="text-[13px] font-semibold text-[#1A1A1A] mb-2.5">
-                    Spesifikasi
-                  </Text>
-
-                  <View className="rounded-2xl overflow-hidden border border-[#F0F0F0] mb-5">
-                    {detailSpecRows.map((row, index) => (
-                      <View
-                        key={`${row.label}-${index}`}
-                        className="px-3.5 py-3 flex-row items-center justify-between gap-3"
-                        style={{
-                          backgroundColor: index % 2 === 0 ? '#F5F5F5' : '#FFFFFF',
-                        }}
-                      >
-                        <Text className="text-[13px] text-[#6A6A6A] flex-1">{row.label}</Text>
-                        <Text className="text-[13px] font-medium text-[#1A1A1A] text-right flex-1">
-                          {row.value}
-                        </Text>
-                      </View>
-                    ))}
-                  </View>
-                </ScrollView>
-
-                <View className="flex-row gap-2.5 pt-2">
-                  <TouchableOpacity
-                    onPress={() => setDetailTarget(null)}
-                    className="flex-1 h-[50px] rounded-full bg-[#F2F2F2] items-center justify-center"
-                  >
-                    <Text className="text-[14px] font-semibold text-[#1A1A1A]">Tutup</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    onPress={() =>
-                      handleSelectComponent(detailTarget.item, detailTarget.slotId)
-                    }
-                    className="flex-[1.5] h-[50px] rounded-full bg-[#1A1A1A] items-center justify-center flex-row gap-1.5"
-                  >
-                    <MaterialIcons name="check" size={18} color="#FFFFFF" />
-                    <Text className="text-[14px] font-semibold text-white">Pilih Komponen</Text>
-                  </TouchableOpacity>
-                </View>
-              </>
-            )}
-          </Pressable>
-        </Pressable>
-      </Modal>
+      <PartDetailSheet
+        detailTarget={detailTarget}
+        onClose={() => setDetailTarget(null)}
+        onSelect={handleSelectComponent}
+        formatRupiah={formatRupiah}
+      />
     </View>
   );
 }

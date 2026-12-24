@@ -9,7 +9,9 @@ import { useBuild, CATALOG, DEFAULT_SLOTS, BuildSlot, CatalogItem } from '../con
 type BuildTemplate = {
   id: string;
   title: string;
+  titleEn: string;
   tag: string;
+  tagEn: string;
   subtitle: string;
   items: {
     CPU: CatalogItem;
@@ -24,7 +26,9 @@ const BUILD_TEMPLATES: BuildTemplate[] = [
   {
     id: 'gaming-1440p',
     title: 'Paket Gaming 1440p Ultra',
+    titleEn: '1440p Ultra Gaming Bundle',
     tag: 'Populer',
+    tagEn: 'Popular',
     subtitle: 'Ryzen 7 7800X3D • RTX 4070 Ti Super • 32GB DDR5',
     items: {
       CPU: CATALOG.CPU[0],
@@ -37,7 +41,9 @@ const BUILD_TEMPLATES: BuildTemplate[] = [
   {
     id: 'workstation-4k',
     title: 'Paket Workstation & AI 4K',
+    titleEn: '4K Workstation & AI Bundle',
     tag: 'Performa Tinggi',
+    tagEn: 'High Performance',
     subtitle: 'Intel Core i7-14700K • RTX 4080 Super • 32GB DDR5',
     items: {
       CPU: CATALOG.CPU[1],
@@ -50,7 +56,9 @@ const BUILD_TEMPLATES: BuildTemplate[] = [
   {
     id: 'esports-value',
     title: 'Paket Esports & Produktif',
+    titleEn: 'Esports & Productivity Bundle',
     tag: 'Hemat',
+    tagEn: 'Best Value',
     subtitle: 'Ryzen 5 7600X • RTX 4070 Ti Super • SSD 1TB',
     items: {
       CPU: CATALOG.CPU[2],
@@ -65,7 +73,8 @@ const BUILD_TEMPLATES: BuildTemplate[] = [
 export default function RecommendationsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { loadSlots, triggerHaptic, formatRupiah } = useBuild();
+  const { loadSlots, triggerHaptic, formatRupiah, language } = useBuild();
+  const isEn = language === 'en';
 
   const handleClose = () => {
     if (router.canGoBack()) {
@@ -102,7 +111,15 @@ export default function RecommendationsScreen() {
           </TouchableOpacity>
 
           <Text className="text-[17px] font-semibold text-[#1A1A1A]">
-            Rekomendasi <Text className="text-[#FE6900]">Rakitan PC</Text>
+            {isEn ? (
+              <>
+                PC Build <Text className="text-[#FE6900]">Recommendations</Text>
+              </>
+            ) : (
+              <>
+                Rekomendasi <Text className="text-[#FE6900]">Rakitan PC</Text>
+              </>
+            )}
           </Text>
 
           <View className="w-11" />
@@ -132,15 +149,15 @@ export default function RecommendationsScreen() {
                     <View className="flex-row items-center gap-2 mb-1">
                       <View className="px-2.5 py-0.5 rounded-full bg-[#FFF3EB]">
                         <Text className="text-[10px] font-semibold text-[#FE6900]">
-                          {tpl.tag}
+                          {isEn ? tpl.tagEn : tpl.tag}
                         </Text>
                       </View>
                       <Text className="text-[11px] font-medium text-[#6A6A6A]">
-                        {totalWatt}W • 5 Komponen
+                        {totalWatt}W • {isEn ? '5 Parts' : '5 Komponen'}
                       </Text>
                     </View>
                     <Text className="text-[16px] font-semibold text-[#1A1A1A]">
-                      {tpl.title}
+                      {isEn ? tpl.titleEn : tpl.title}
                     </Text>
                     <Text className="text-[12px] text-[#6A6A6A] mt-0.5 leading-snug">
                       {tpl.subtitle}
@@ -176,7 +193,7 @@ export default function RecommendationsScreen() {
                   >
                     <MaterialIcons name="add" size={17} color="#FFFFFF" />
                     <Text className="text-[13px] font-semibold text-white">
-                      Pasang Build
+                      {isEn ? 'Apply Build' : 'Pasang Build'}
                     </Text>
                   </TouchableOpacity>
                 </View>

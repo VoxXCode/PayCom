@@ -106,17 +106,38 @@ export function fetchHardwareWithPromise(category: string = 'laptops'): Promise<
   });
 }
 
-export function validatePowerSafetyWithPromise(totalWattage: number, psuCapacity: number = 750): Promise<string> {
+export function validatePowerSafetyWithPromise(
+  totalWattage: number,
+  psuCapacity: number = 750,
+  language: 'id' | 'en' = 'id'
+): Promise<string> {
+  const isEn = language === 'en';
   return new Promise<string>((resolve, reject) => {
     console.log(`[Modul 3 Promise] Memvalidasi daya: ${totalWattage}W / ${psuCapacity}W`);
 
     if (totalWattage <= 0) {
-      reject(new Error('Peringatan: Belum ada komponen yang terpasang untuk diuji.'));
+      reject(
+        new Error(
+          isEn
+            ? 'Warning: No components installed to test yet.'
+            : 'Peringatan: Belum ada komponen yang terpasang untuk diuji.'
+        )
+      );
     } else if (totalWattage > psuCapacity) {
-      reject(new Error(`OVERLOAD: Total beban ${totalWattage}W melampaui batas aman PSU (${psuCapacity}W). Risiko sistem mati mendadak!`));
+      reject(
+        new Error(
+          isEn
+            ? `OVERLOAD: Total load ${totalWattage}W exceeds safe PSU limit (${psuCapacity}W). Sudden shutdown risk!`
+            : `OVERLOAD: Total beban ${totalWattage}W melampaui batas aman PSU (${psuCapacity}W). Risiko sistem mati mendadak!`
+        )
+      );
     } else {
       const margin = psuCapacity - totalWattage;
-      resolve(`AMAN: Beban daya ${totalWattage}W berada dalam kapasitas toleransi ${psuCapacity}W (Tersisa headroom ${margin}W).`);
+      resolve(
+        isEn
+          ? `SAFE: Power load ${totalWattage}W is within ${psuCapacity}W tolerance (${margin}W headroom remaining).`
+          : `AMAN: Beban daya ${totalWattage}W berada dalam kapasitas toleransi ${psuCapacity}W (Tersisa headroom ${margin}W).`
+      );
     }
   });
 }
@@ -125,8 +146,10 @@ export async function runBenchmarkStage(
   stageName: string,
   durationMs: number,
   baseScore: number,
-  isOverloaded: boolean
+  isOverloaded: boolean,
+  language: 'id' | 'en' = 'id'
 ): Promise<BenchmarkStageResult> {
+  const isEn = language === 'en';
   await delay(durationMs);
 
   const finalScore = isOverloaded ? Math.round(baseScore * 0.45) : Math.round(baseScore * (0.95 + Math.random() * 0.1));
@@ -137,9 +160,13 @@ export async function runBenchmarkStage(
     score: finalScore,
     status,
     details: isOverloaded
-      ? 'Thermal throttling terdeteksi akibat pasokan daya tidak stabil.'
-      : 'Suhu operasional stabil 64°C, clock speed bertahan pada boost frekuensi.',
-    timestamp: new Date().toLocaleTimeString('id-ID'),
+      ? isEn
+        ? 'Thermal throttling detected due to unstable power supply.'
+        : 'Thermal throttling terdeteksi akibat pasokan daya tidak stabil.'
+      : isEn
+        ? 'Operating temperature stable at 64°C, clock speed holds at boost frequency.'
+        : 'Suhu operasional stabil 64°C, clock speed bertahan pada boost frekuensi.',
+    timestamp: new Date().toLocaleTimeString(isEn ? 'en-US' : 'id-ID'),
   };
 }
 
@@ -147,35 +174,63 @@ export function runFullBenchmarkChained(
   totalWattage: number,
   filledCount: number,
   psuCapacity: number = 750,
-  onProgress?: (stageNumber: number, stageName: string) => void
+  onProgress?: (stageNumber: number, stageName: string) => void,
+  language: 'id' | 'en' = 'id'
 ): Promise<RigBenchmarkReport> {
+  const isEn = language === 'en';
   const stages: BenchmarkStageResult[] = [];
   const isOverload = totalWattage > psuCapacity;
 
   return new Promise<RigBenchmarkReport>((resolve, reject) => {
     if (filledCount === 0) {
-      reject(new Error('Silakan pilih minimal 1 komponen di tab Komponen sebelum menjalankan simulasi.'));
+      reject(
+        new Error(
+          isEn
+            ? 'Please select at least 1 component in the Build PC tab before running simulation.'
+            : 'Silakan pilih minimal 1 komponen di tab Komponen sebelum menjalankan simulasi.'
+        )
+      );
       return;
     }
 
-    onProgress?.(1, 'Tahap 1: Validasi Kebutuhan Daya (PSU)...');
+    onProgress?.(
+      1,
+      isEn
+        ? 'Stage 1: Validating Power Supply Requirement (PSU)...'
+        : 'Tahap 1: Validasi Kebutuhan Daya (PSU)...'
+    );
 
-    validatePowerSafetyWithPromise(totalWattage, psuCapacity)
+    validatePowerSafetyWithPromise(totalWattage, psuCapacity, language)
       .then((powerSafetyMessage) => {
-        onProgress?.(2, 'Tahap 2: Simulasi Beban Komputasi CPU (Multi-core)...');
-        return runBenchmarkStage('CPU Multi-Core Stress Test', 1000, 11500, isOverload)
+        onProgress?.(
+          2,
+          isEn
+            ? 'Stage 2: Simulating CPU Compute Load (Multi-core)...'
+            : 'Tahap 2: Simulasi Beban Komputasi CPU (Multi-core)...'
+        );
+        return runBenchmarkStage('CPU Multi-Core Stress Test', 1000, 11500, isOverload, language)
           .then((cpuResult) => ({ powerSafetyMessage, cpuResult }));
       })
       .then(({ powerSafetyMessage, cpuResult }) => {
         stages.push(cpuResult);
-        onProgress?.(3, 'Tahap 3: Simulasi Render Grafis GPU & Ray Tracing...');
-        return runBenchmarkStage('GPU Ray Tracing 4K Benchmark', 1200, 14200, isOverload)
+        onProgress?.(
+          3,
+          isEn
+            ? 'Stage 3: Simulating GPU Graphics & Ray Tracing Render...'
+            : 'Tahap 3: Simulasi Render Grafis GPU & Ray Tracing...'
+        );
+        return runBenchmarkStage('GPU Ray Tracing 4K Benchmark', 1200, 14200, isOverload, language)
           .then((gpuResult) => ({ powerSafetyMessage, gpuResult }));
       })
       .then(({ powerSafetyMessage, gpuResult }) => {
         stages.push(gpuResult);
-        onProgress?.(4, 'Tahap 4: Pengujian Stabilitas RAM & Suhu VRM...');
-        return runBenchmarkStage('Memory Bandwidth & VRM Stability', 900, 9800, isOverload)
+        onProgress?.(
+          4,
+          isEn
+            ? 'Stage 4: Testing RAM Stability & VRM Temperatures...'
+            : 'Tahap 4: Pengujian Stabilitas RAM & Suhu VRM...'
+        );
+        return runBenchmarkStage('Memory Bandwidth & VRM Stability', 900, 9800, isOverload, language)
           .then((ramResult) => ({ powerSafetyMessage, ramResult }));
       })
       .then(({ powerSafetyMessage, ramResult }) => {

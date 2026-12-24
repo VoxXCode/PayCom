@@ -21,9 +21,16 @@ type TabBarProps = {
 function CustomTabBar({ state, navigation }: TabBarProps) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { totalPrice, filledCount, formatCompactRupiah, requestBenchmark, triggerHaptic } =
-    useBuild();
+  const {
+    totalPrice,
+    filledCount,
+    language,
+    formatCompactRupiah,
+    requestBenchmark,
+    triggerHaptic,
+  } = useBuild();
 
+  const isEn = language === 'en';
   const currentRouteName = state.routes[state.index]?.name ?? 'index';
   const isBuildTab = currentRouteName === 'index';
   const isExploreTab = currentRouteName === 'explore';
@@ -33,21 +40,21 @@ function CustomTabBar({ state, navigation }: TabBarProps) {
   const tabs = [
     {
       key: 'build',
-      label: 'Rakit PC',
+      label: isEn ? 'Build PC' : 'Rakit PC',
       routeName: 'index',
       active: isBuildTab || isExploreTab,
       icon: 'grid-view' as const,
     },
     {
       key: 'simulation',
-      label: 'Simulasi',
+      label: isEn ? 'Simulate' : 'Simulasi',
       routeName: 'simulation',
       active: isSimTab,
       icon: 'auto-awesome' as const,
     },
     {
       key: 'profile',
-      label: 'Profil',
+      label: isEn ? 'Settings' : 'Setting',
       routeName: 'profile',
       active: isProfileTab,
       icon: 'settings' as const,
@@ -73,7 +80,7 @@ function CustomTabBar({ state, navigation }: TabBarProps) {
   };
 
   if (isExploreTab) {
-    ctaLabel = filledCount > 0 ? 'Invoice' : 'Pilih Part';
+    ctaLabel = filledCount > 0 ? 'Invoice' : isEn ? 'Pick Parts' : 'Pilih Part';
     handleCtaPress = () => {
       void triggerHaptic('light');
       if (filledCount > 0) {
@@ -88,7 +95,7 @@ function CustomTabBar({ state, navigation }: TabBarProps) {
       requestBenchmark();
     };
   } else if (isProfileTab) {
-    ctaLabel = 'Ringkasan';
+    ctaLabel = isEn ? 'Summary' : 'Ringkasan';
     handleCtaPress = () => {
       void triggerHaptic('light');
       navigation.navigate('explore');
@@ -172,6 +179,8 @@ function CustomTabBar({ state, navigation }: TabBarProps) {
 }
 
 export default function TabLayout() {
+  const { language } = useBuild();
+  const isEn = language === 'en';
   const renderTabBar = useCallback((props: any) => <CustomTabBar {...props} />, []);
 
   return (
@@ -183,10 +192,10 @@ export default function TabLayout() {
         sceneStyle: { backgroundColor: '#FFFFFF' },
       }}
     >
-      <Tabs.Screen name="index" options={{ title: 'Rakit PC' }} />
-      <Tabs.Screen name="explore" options={{ title: 'Ringkasan' }} />
-      <Tabs.Screen name="simulation" options={{ title: 'Simulasi' }} />
-      <Tabs.Screen name="profile" options={{ title: 'Profil' }} />
+      <Tabs.Screen name="index" options={{ title: isEn ? 'Build PC' : 'Rakit PC' }} />
+      <Tabs.Screen name="explore" options={{ title: isEn ? 'Summary' : 'Ringkasan' }} />
+      <Tabs.Screen name="simulation" options={{ title: isEn ? 'Simulate' : 'Simulasi' }} />
+      <Tabs.Screen name="profile" options={{ title: isEn ? 'Settings' : 'Setting' }} />
     </Tabs>
   );
 }

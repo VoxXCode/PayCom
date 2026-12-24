@@ -10,13 +10,14 @@ import {
   TextInput,
   ActivityIndicator,
   Share,
+  Pressable,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialIcons, Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { useRouter } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
-import { useBuild } from '../../context/BuildContext';
+import { useBuild, getSlotLabel } from '../../context/BuildContext';
 import { useAuth } from '../../context/AuthContext';
 import { createSavedBuild } from '../../services/buildService';
 import PayComLogo from '../../components/PayComLogo';
@@ -37,15 +38,19 @@ export default function SummaryScreen() {
     bottleneckText,
     voucherApplied,
     setVoucherApplied,
+    language,
     removeSlotItem,
     triggerHaptic,
     formatRupiah,
+    formatCompactRupiah,
   } = useBuild();
+
+  const isEn = language === 'en';
 
   const [activeSegment, setActiveSegment] = useState<'summary' | 'shipping'>('summary');
   const [shippingOption, setShippingOption] = useState<'reguler' | 'express'>('reguler');
   const [paymentMethod, setPaymentMethod] = useState<'qris' | 'va' | 'transfer'>('qris');
-  const [estimatedDelivery, setEstimatedDelivery] = useState<string>('2 - 3 Hari Kerja');
+  const [estimatedDelivery, setEstimatedDelivery] = useState<string>('');
   const [isCheckoutModalOpen, setIsCheckoutModalOpen] = useState<boolean>(false);
   const [isDraftModalOpen, setIsDraftModalOpen] = useState<boolean>(false);
   const [draftName, setDraftName] = useState<string>('');
@@ -62,13 +67,23 @@ export default function SummaryScreen() {
 
   useEffect(() => {
     if (filledCount === 0) {
-      setEstimatedDelivery('Menunggu pemilihan komponen');
+      setEstimatedDelivery(
+        isEn ? 'Waiting for component selection' : 'Menunggu pemilihan komponen'
+      );
     } else if (shippingOption === 'express') {
-      setEstimatedDelivery('1 Hari (Prioritas Perakitan & Tes Cepat)');
+      setEstimatedDelivery(
+        isEn
+          ? '1 Day (Priority Assembly & Express Test)'
+          : '1 Hari (Prioritas Perakitan & Tes Cepat)'
+      );
     } else {
-      setEstimatedDelivery('2 - 3 Hari Kerja (Termasuk 24 Jam Stress Test)');
+      setEstimatedDelivery(
+        isEn
+          ? '2 - 3 Business Days (Includes 24h Stress Test)'
+          : '2 - 3 Hari Kerja (Termasuk 24 Jam Stress Test)'
+      );
     }
-  }, [shippingOption, filledCount]);
+  }, [shippingOption, filledCount, isEn]);
 
   const { shippingFee, discount, grandTotal, isCompatible } = useMemo(() => {
     const fee = filledCount > 0 ? (shippingOption === 'express' ? 300000 : 150000) : 0;
@@ -93,21 +108,24 @@ export default function SummaryScreen() {
   const handleShare = useCallback(async () => {
     try {
       await Share.share({
-        message: `Konfigurasi rakitan PC PayCom Studio:\nTotal: ${formatRupiah(grandTotal)} (${filledCount} Komponen, ${totalWattage}W)`,
+        message: isEn
+          ? `PayCom Studio PC Build Config:\nTotal: ${formatRupiah(grandTotal)} (${filledCount} Parts, ${totalWattage}W)`
+          : `Konfigurasi rakitan PC PayCom Studio:\nTotal: ${formatRupiah(grandTotal)} (${filledCount} Komponen, ${totalWattage}W)`,
       });
     } catch {
       // Abaikan
     }
-  }, [filledCount, formatRupiah, grandTotal, totalWattage]);
+  }, [filledCount, formatRupiah, grandTotal, isEn, totalWattage]);
 
   const handleCopyBuildSummary = useCallback(async () => {
     const lines = filledSlots.map(
-      (s) => `- ${s.name}: ${s.selectedItem!.name} (${formatRupiah(s.selectedItem!.price)})`
+      (s) =>
+        `- ${getSlotLabel(s, language)}: ${s.selectedItem!.name} (${formatRupiah(s.selectedItem!.price)})`
     );
     const text = [
       'PayCom Studio Build Summary',
       ...lines,
-      `Total Daya: ${totalWattage}W`,
+      `${isEn ? 'Total Power' : 'Total Daya'}: ${totalWattage}W`,
       `Grand Total: ${formatRupiah(grandTotal)}`,
     ].join('\n');
     await Clipboard.setStringAsync(text);
@@ -115,16 +133,18 @@ export default function SummaryScreen() {
     setLinkCopied(true);
     if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
     copyTimerRef.current = setTimeout(() => setLinkCopied(false), 2000);
-  }, [filledSlots, formatRupiah, grandTotal, totalWattage, triggerHaptic]);
+  }, [filledSlots, formatRupiah, grandTotal, isEn, language, totalWattage, triggerHaptic]);
 
   const handleCheckout = () => {
     if (filledCount === 0) {
       Alert.alert(
-        'Belum Ada Komponen',
-        'Silakan pilih komponen terlebih dahulu di halaman Rakit PC sebelum checkout.',
+        isEn ? 'No Components Selected' : 'Belum Ada Komponen',
+        isEn
+          ? 'Please select components in the Build PC page before checkout.'
+          : 'Silakan pilih komponen terlebih dahulu di halaman Rakit PC sebelum checkout.',
         [
-          { text: 'Pilih Komponen', onPress: () => router.push('/(tabs)') },
-          { text: 'Batal', style: 'cancel' },
+          { text: isEn ? 'Pick Components' : 'Pilih Komponen', onPress: () => router.push('/(tabs)') },
+          { text: isEn ? 'Cancel' : 'Batal', style: 'cancel' },
         ]
       );
       return;
@@ -140,22 +160,33 @@ export default function SummaryScreen() {
 
   const handleDraft = () => {
     if (filledCount === 0) {
-      Alert.alert('Rakitan Kosong', 'Pilih komponen terlebih dahulu untuk menyimpan draft.');
+      Alert.alert(
+        isEn ? 'Empty Build' : 'Rakitan Kosong',
+        isEn ? 'Select components first to save a draft.' : 'Pilih komponen terlebih dahulu untuk menyimpan draft.'
+      );
       return;
     }
-    setDraftName(`Rakitan PC (${filledCount} Komponen)`);
+    setDraftName(isEn ? `PC Build (${filledCount} Parts)` : `Rakitan PC (${filledCount} Komponen)`);
     setIsDraftModalOpen(true);
   };
 
   const handleConfirmSaveDraft = async () => {
     if (!user?.id) {
-      Alert.alert('Belum Masuk', 'Silakan masuk ke akun PayCom untuk menyimpan draft ke cloud.');
+      Alert.alert(
+        isEn ? 'Not Signed In' : 'Belum Masuk',
+        isEn
+          ? 'Please sign in to your PayCom account to save drafts to the cloud.'
+          : 'Silakan masuk ke akun PayCom untuk menyimpan draft ke cloud.'
+      );
       return;
     }
 
     const cleanName = draftName.trim();
     if (!cleanName) {
-      Alert.alert('Nama Kosong', 'Masukkan nama draft rakitan terlebih dahulu.');
+      Alert.alert(
+        isEn ? 'Empty Name' : 'Nama Kosong',
+        isEn ? 'Please enter a build draft name first.' : 'Masukkan nama draft rakitan terlebih dahulu.'
+      );
       return;
     }
 
@@ -171,15 +202,24 @@ export default function SummaryScreen() {
       });
       setIsDraftModalOpen(false);
       Alert.alert(
-        'Draft Tersimpan di Cloud',
-        `"${cleanName}" berhasil disimpan ke database Supabase milik akunmu.`,
+        isEn ? 'Draft Saved to Cloud' : 'Draft Tersimpan di Cloud',
+        isEn
+          ? `"${cleanName}" has been saved to your Supabase account.`
+          : `"${cleanName}" berhasil disimpan ke database Supabase milik akunmu.`,
         [
-          { text: 'Lihat di Profil', onPress: () => router.push('/(tabs)/profile') },
-          { text: 'Tutup', style: 'cancel' },
+          {
+            text: isEn ? 'View in Settings' : 'Lihat di Profil',
+            onPress: () => router.push('/(tabs)/profile'),
+          },
+          { text: isEn ? 'Close' : 'Tutup', style: 'cancel' },
         ]
       );
     } catch (err: any) {
-      Alert.alert('Gagal Menyimpan Draft', err?.message || 'Terjadi kesalahan saat menyimpan ke cloud.');
+      Alert.alert(
+        isEn ? 'Failed to Save Draft' : 'Gagal Menyimpan Draft',
+        err?.message ||
+          (isEn ? 'An error occurred while saving to cloud.' : 'Terjadi kesalahan saat menyimpan ke cloud.')
+      );
     } finally {
       setIsSavingDraft(false);
     }
@@ -187,11 +227,13 @@ export default function SummaryScreen() {
 
   const handleRemoveVoucher = () => {
     Alert.alert(
-      'Hapus Voucher',
-      'Yakin ingin menghapus voucher NEONPC2025 (-Rp 500.000)?',
+      isEn ? 'Remove Voucher' : 'Hapus Voucher',
+      isEn
+        ? `Remove voucher NEONPC2025 (-${formatRupiah(500000)})?`
+        : `Yakin ingin menghapus voucher NEONPC2025 (-${formatRupiah(500000)})?`,
       [
-        { text: 'Batal', style: 'cancel' },
-        { text: 'Hapus', style: 'destructive', onPress: () => setVoucherApplied(false) },
+        { text: isEn ? 'Cancel' : 'Batal', style: 'cancel' },
+        { text: isEn ? 'Remove' : 'Hapus', style: 'destructive', onPress: () => setVoucherApplied(false) },
       ]
     );
   };
@@ -258,7 +300,7 @@ export default function SummaryScreen() {
                 className="text-[13px] font-semibold"
                 style={{ color: activeSegment === 'summary' ? '#FFFFFF' : '#6A6A6A' }}
               >
-                Ringkasan Rakitan
+                {isEn ? 'Build Summary' : 'Ringkasan Rakitan'}
               </Text>
             </TouchableOpacity>
 
@@ -274,7 +316,7 @@ export default function SummaryScreen() {
                 className="text-[13px] font-semibold"
                 style={{ color: activeSegment === 'shipping' ? '#FFFFFF' : '#6A6A6A' }}
               >
-                Rincian & Kirim
+                {isEn ? 'Pricing & Shipping' : 'Rincian & Kirim'}
               </Text>
             </TouchableOpacity>
           </View>
@@ -295,7 +337,9 @@ export default function SummaryScreen() {
                 <View className="w-9 h-9 rounded-xl bg-white items-center justify-center">
                   <MaterialIcons name="payments" size={19} color="#1A1A1A" />
                 </View>
-                <Text className="text-[14px] font-medium text-[#1A1A1A]">Total Harga</Text>
+                <Text className="text-[14px] font-medium text-[#1A1A1A]">
+                  {isEn ? 'Total Price' : 'Total Harga'}
+                </Text>
               </View>
               <Text className="text-[15px] font-bold text-[#1A1A1A]">
                 {formatRupiah(grandTotal > 0 ? grandTotal : totalPrice)}
@@ -308,14 +352,14 @@ export default function SummaryScreen() {
                   <MaterialIcons name="check-circle-outline" size={19} color="#1A1A1A" />
                 </View>
                 <Text className="text-[14px] font-medium text-[#1A1A1A]">
-                  Kompatibilitas Part
+                  {isEn ? 'Part Compatibility' : 'Kompatibilitas Part'}
                 </Text>
               </View>
               <Text
                 className="text-[14px] font-semibold"
                 style={{ color: isCompatible ? '#22C55E' : '#6A6A6A' }}
               >
-                {isCompatible ? 'Kompatibel' : bottleneckText}
+                {isCompatible ? (isEn ? 'Compatible' : 'Kompatibel') : bottleneckText}
               </Text>
             </View>
 
@@ -324,7 +368,9 @@ export default function SummaryScreen() {
                 <View className="w-9 h-9 rounded-xl bg-white items-center justify-center">
                   <MaterialIcons name="bolt" size={19} color="#1A1A1A" />
                 </View>
-                <Text className="text-[14px] font-medium text-[#1A1A1A]">Estimasi Daya</Text>
+                <Text className="text-[14px] font-medium text-[#1A1A1A]">
+                  {isEn ? 'Estimated Power' : 'Estimasi Daya'}
+                </Text>
               </View>
               <Text className="text-[15px] font-bold text-[#1A1A1A]">{totalWattage}W</Text>
             </View>
@@ -347,7 +393,11 @@ export default function SummaryScreen() {
                   style={{ color: linkCopied ? '#22C55E' : '#1A1A1A' }}
                   numberOfLines={1}
                 >
-                  {linkCopied ? 'Ringkasan build berhasil disalin!' : 'paycom.studio/builds/aktif'}
+                  {linkCopied
+                    ? isEn
+                      ? 'Build summary copied!'
+                      : 'Ringkasan build berhasil disalin!'
+                    : 'paycom.studio/builds/aktif'}
                 </Text>
               </View>
               <MaterialIcons name="content-copy" size={16} color="#6A6A6A" />
@@ -359,10 +409,20 @@ export default function SummaryScreen() {
               {/* Listed Key PC Parts (Exact Screenshot 3 Middle) */}
               <View className="flex-row items-center justify-between mb-3">
                 <Text className="text-[18px] font-semibold text-[#1A1A1A]">
-                  Daftar <Text className="text-[#FE6900]">Komponen PC</Text>
+                  {isEn ? (
+                    <>
+                      PC <Text className="text-[#FE6900]">Components</Text>
+                    </>
+                  ) : (
+                    <>
+                      Daftar <Text className="text-[#FE6900]">Komponen PC</Text>
+                    </>
+                  )}
                 </Text>
                 <TouchableOpacity onPress={() => router.push('/(tabs)')}>
-                  <Text className="text-[13px] font-semibold text-[#FE6900]">Ubah Part</Text>
+                  <Text className="text-[13px] font-semibold text-[#FE6900]">
+                    {isEn ? 'Edit Parts' : 'Ubah Part'}
+                  </Text>
                 </TouchableOpacity>
               </View>
 
@@ -376,10 +436,12 @@ export default function SummaryScreen() {
                     <MaterialIcons name="add" size={24} color="#FE6900" />
                   </View>
                   <Text className="text-[15px] font-semibold text-[#1A1A1A]">
-                    Belum Ada Komponen Dipilih
+                    {isEn ? 'No Components Selected' : 'Belum Ada Komponen Dipilih'}
                   </Text>
                   <Text className="text-[12px] text-[#6A6A6A] text-center">
-                    Ketuk untuk kembali ke Rakit PC dan mulai memilih komponen.
+                    {isEn
+                      ? 'Tap to return to Build PC and start choosing parts.'
+                      : 'Ketuk untuk kembali ke Rakit PC dan mulai memilih komponen.'}
                   </Text>
                 </TouchableOpacity>
               ) : (
@@ -437,7 +499,7 @@ export default function SummaryScreen() {
                   {/* Bottom Total Parts Bar (matching Screenshot 3 middle) */}
                   <View className="flex-row items-center justify-between pt-2">
                     <Text className="text-[14px] font-medium text-[#1A1A1A]">
-                      Total Komponen: {filledCount}
+                      {isEn ? `Total Parts: ${filledCount}` : `Total Komponen: ${filledCount}`}
                     </Text>
                     <View className="px-4 py-2 rounded-xl bg-[#F2F2F2]">
                       <Text className="text-[15px] font-bold text-[#1A1A1A]">
@@ -453,27 +515,37 @@ export default function SummaryScreen() {
             <View className="rounded-[20px] bg-[#F5F5F5] p-4 mb-5 gap-3">
               <View className="flex-row items-center justify-between pb-2.5 border-b border-[#E5E5E5]">
                 <Text className="text-[15px] font-semibold text-[#1A1A1A]">
-                  Rincian Pembayaran
+                  {isEn ? 'Payment Breakdown' : 'Rincian Pembayaran'}
                 </Text>
                 <View className="px-2.5 py-1 rounded-full bg-white">
-                  <Text className="text-[10px] font-semibold text-[#FE6900]">IDR Resmi</Text>
+                  <Text className="text-[10px] font-semibold text-[#FE6900]">
+                    {isEn ? 'Official USD' : 'IDR Resmi'}
+                  </Text>
                 </View>
               </View>
 
               <View className="flex-row items-center justify-between">
-                <Text className="text-[13px] text-[#6A6A6A]">Subtotal ({filledCount} Komponen)</Text>
+                <Text className="text-[13px] text-[#6A6A6A]">
+                  {isEn ? `Subtotal (${filledCount} Parts)` : `Subtotal (${filledCount} Komponen)`}
+                </Text>
                 <Text className="text-[13px] font-semibold text-[#1A1A1A]">
                   {formatRupiah(totalPrice)}
                 </Text>
               </View>
 
               <View className="flex-row items-center justify-between">
-                <Text className="text-[13px] text-[#6A6A6A]">Perakitan & Cable Mgmt</Text>
-                <Text className="text-[13px] font-semibold text-[#22C55E]">Gratis</Text>
+                <Text className="text-[13px] text-[#6A6A6A]">
+                  {isEn ? 'Assembly & Cable Mgmt' : 'Perakitan & Cable Mgmt'}
+                </Text>
+                <Text className="text-[13px] font-semibold text-[#22C55E]">
+                  {isEn ? 'Free' : 'Gratis'}
+                </Text>
               </View>
 
               <View className="flex-row items-center justify-between">
-                <Text className="text-[13px] text-[#6A6A6A]">Ongkir & Asuransi</Text>
+                <Text className="text-[13px] text-[#6A6A6A]">
+                  {isEn ? 'Shipping & Insurance' : 'Ongkir & Asuransi'}
+                </Text>
                 <Text className="text-[13px] font-semibold text-[#1A1A1A]">
                   {formatRupiah(shippingFee)}
                 </Text>
@@ -486,7 +558,9 @@ export default function SummaryScreen() {
                     <Text className="text-[12px] text-[#FE6900] font-bold">NEONPC2025</Text>
                   </View>
                   <View className="flex-row items-center gap-2">
-                    <Text className="text-[12px] text-[#FE6900] font-bold">-Rp 500.000</Text>
+                    <Text className="text-[12px] text-[#FE6900] font-bold">
+                      -{formatRupiah(500000)}
+                    </Text>
                     <TouchableOpacity onPress={handleRemoveVoucher} className="p-1">
                       <MaterialIcons name="close" size={16} color="#6A6A6A" />
                     </TouchableOpacity>
@@ -499,15 +573,21 @@ export default function SummaryScreen() {
                     className="p-3 rounded-xl bg-white flex-row items-center justify-between"
                   >
                     <Text className="text-[12px] font-medium text-[#1A1A1A]">
-                      Pasang Voucher NEONPC2025 (-Rp 500rb)
+                      {isEn
+                        ? `Apply Voucher NEONPC2025 (-${formatCompactRupiah(500000)})`
+                        : `Pasang Voucher NEONPC2025 (-${formatCompactRupiah(500000)})`}
                     </Text>
-                    <Text className="text-[12px] font-semibold text-[#FE6900]">Pakai</Text>
+                    <Text className="text-[12px] font-semibold text-[#FE6900]">
+                      {isEn ? 'Apply' : 'Pakai'}
+                    </Text>
                   </TouchableOpacity>
                 )
               )}
 
               <View className="pt-2 border-t border-[#E5E5E5] gap-2">
-                <Text className="text-[12px] font-semibold text-[#1A1A1A]">Opsi Pengiriman</Text>
+                <Text className="text-[12px] font-semibold text-[#1A1A1A]">
+                  {isEn ? 'Shipping Options' : 'Opsi Pengiriman'}
+                </Text>
                 <View className="flex-row gap-2">
                   <TouchableOpacity
                     onPress={() => handleSelectShipping('reguler')}
@@ -521,13 +601,13 @@ export default function SummaryScreen() {
                       className="text-[12px] font-semibold"
                       style={{ color: shippingOption === 'reguler' ? '#FFFFFF' : '#1A1A1A' }}
                     >
-                      Reguler (+150rb)
+                      {isEn ? 'Regular' : 'Reguler'} (+{formatCompactRupiah(150000)})
                     </Text>
                     <Text
                       className="text-[10px] mt-0.5"
                       style={{ color: shippingOption === 'reguler' ? '#CCCCCC' : '#6A6A6A' }}
                     >
-                      Packing kayu + Asuransi
+                      {isEn ? 'Wooden crate + Insurance' : 'Packing kayu + Asuransi'}
                     </Text>
                   </TouchableOpacity>
 
@@ -543,19 +623,20 @@ export default function SummaryScreen() {
                       className="text-[12px] font-semibold"
                       style={{ color: shippingOption === 'express' ? '#FFFFFF' : '#1A1A1A' }}
                     >
-                      Express (+300rb)
+                      Express (+{formatCompactRupiah(300000)})
                     </Text>
                     <Text
                       className="text-[10px] mt-0.5"
                       style={{ color: shippingOption === 'express' ? '#CCCCCC' : '#6A6A6A' }}
                     >
-                      Prioritas rakit 1 hari
+                      {isEn ? '1-day priority build' : 'Prioritas rakit 1 hari'}
                     </Text>
                   </TouchableOpacity>
                 </View>
 
                 <Text className="text-[11px] text-[#6A6A6A] mt-1">
-                  Estimasi tiba: <Text className="font-semibold text-[#1A1A1A]">{estimatedDelivery}</Text>
+                  {isEn ? 'Est. arrival:' : 'Estimasi tiba:'}{' '}
+                  <Text className="font-semibold text-[#1A1A1A]">{estimatedDelivery}</Text>
                 </Text>
               </View>
 
@@ -576,7 +657,9 @@ export default function SummaryScreen() {
               className="flex-1 h-[52px] rounded-full bg-[#F2F2F2] flex-row items-center justify-center gap-2"
             >
               <MaterialIcons name="cloud-upload" size={18} color="#1A1A1A" />
-              <Text className="text-[13px] font-semibold text-[#1A1A1A]">Simpan Cloud</Text>
+              <Text className="text-[13px] font-semibold text-[#1A1A1A]">
+                {isEn ? 'Save Cloud' : 'Simpan Cloud'}
+              </Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -584,7 +667,9 @@ export default function SummaryScreen() {
               activeOpacity={0.85}
               className="flex-[1.3] h-[52px] rounded-full bg-[#1A1A1A] flex-row items-center justify-center gap-2"
             >
-              <Text className="text-[14px] font-semibold text-white">Kirim Pesanan</Text>
+              <Text className="text-[14px] font-semibold text-white">
+                {isEn ? 'Place Order' : 'Kirim Pesanan'}
+              </Text>
               <MaterialIcons name="arrow-forward" size={17} color="#FFFFFF" />
             </TouchableOpacity>
           </View>
@@ -598,16 +683,27 @@ export default function SummaryScreen() {
         transparent
         onRequestClose={() => setIsCheckoutModalOpen(false)}
       >
-        <View className="flex-1 justify-end bg-black/45">
-          <View
-            className="w-full max-w-[460px] self-center bg-white rounded-t-[28px] p-5 gap-4"
-            style={{ paddingBottom: Math.max(insets.bottom, 24) }}
+        <Pressable
+          className="flex-1 justify-end"
+          onPress={() => setIsCheckoutModalOpen(false)}
+        >
+          <Pressable
+            onPress={(e) => e.stopPropagation()}
+            className="w-full max-w-[460px] self-center bg-white rounded-t-[28px] border-t border-x border-[#EAEAEA] p-5 gap-4"
+            style={{
+              paddingBottom: Math.max(insets.bottom, 24),
+              shadowColor: '#000000',
+              shadowOffset: { width: 0, height: -8 },
+              shadowOpacity: 0.12,
+              shadowRadius: 24,
+              elevation: 20,
+            }}
           >
             <View className="flex-row items-center justify-between pb-3 border-b border-[#EFEFEF]">
               <View className="flex-row items-center gap-2">
                 <MaterialIcons name="local-shipping" size={20} color="#FE6900" />
                 <Text className="text-[17px] font-semibold text-[#1A1A1A]">
-                  Pengiriman & Pembayaran
+                  {isEn ? 'Shipping & Payment' : 'Pengiriman & Pembayaran'}
                 </Text>
               </View>
               <TouchableOpacity
@@ -619,7 +715,9 @@ export default function SummaryScreen() {
             </View>
 
             <View className="gap-2">
-              <Text className="text-[12px] font-semibold text-[#6A6A6A]">Pilih Ekspedisi</Text>
+              <Text className="text-[12px] font-semibold text-[#6A6A6A]">
+                {isEn ? 'Select Courier' : 'Pilih Ekspedisi'}
+              </Text>
               <View className="flex-row gap-2.5">
                 <TouchableOpacity
                   onPress={() => handleSelectShipping('reguler')}
@@ -633,9 +731,11 @@ export default function SummaryScreen() {
                     className="text-[13px] font-semibold"
                     style={{ color: shippingOption === 'reguler' ? '#FE6900' : '#1A1A1A' }}
                   >
-                    Reguler (+150rb)
+                    {isEn ? 'Regular' : 'Reguler'} (+{formatCompactRupiah(150000)})
                   </Text>
-                  <Text className="text-[11px] text-[#6A6A6A] mt-0.5">Packing kayu + Asuransi</Text>
+                  <Text className="text-[11px] text-[#6A6A6A] mt-0.5">
+                    {isEn ? 'Wooden crate + Insurance' : 'Packing kayu + Asuransi'}
+                  </Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
@@ -650,15 +750,19 @@ export default function SummaryScreen() {
                     className="text-[13px] font-semibold"
                     style={{ color: shippingOption === 'express' ? '#FE6900' : '#1A1A1A' }}
                   >
-                    Express (+300rb)
+                    Express (+{formatCompactRupiah(300000)})
                   </Text>
-                  <Text className="text-[11px] text-[#6A6A6A] mt-0.5">Rakit & kirim hari ini</Text>
+                  <Text className="text-[11px] text-[#6A6A6A] mt-0.5">
+                    {isEn ? 'Build & ship today' : 'Rakit & kirim hari ini'}
+                  </Text>
                 </TouchableOpacity>
               </View>
             </View>
 
             <View className="gap-2">
-              <Text className="text-[12px] font-semibold text-[#6A6A6A]">Metode Bayar</Text>
+              <Text className="text-[12px] font-semibold text-[#6A6A6A]">
+                {isEn ? 'Payment Method' : 'Metode Bayar'}
+              </Text>
               <View className="flex-row gap-2">
                 {[
                   { id: 'qris', name: 'QRIS' },
@@ -691,14 +795,18 @@ export default function SummaryScreen() {
             <View className="p-3.5 rounded-2xl bg-[#F5F5F5] flex-row items-center gap-3">
               <MaterialIcons name="schedule" size={18} color="#FE6900" />
               <View className="flex-1">
-                <Text className="text-[11px] text-[#6A6A6A]">Estimasi Tiba</Text>
+                <Text className="text-[11px] text-[#6A6A6A]">
+                  {isEn ? 'Est. Arrival' : 'Estimasi Tiba'}
+                </Text>
                 <Text className="text-[12px] text-[#1A1A1A] font-semibold">{estimatedDelivery}</Text>
               </View>
             </View>
 
             <View className="flex-row items-center justify-between pt-3 border-t border-[#EFEFEF]">
               <View>
-                <Text className="text-[11px] text-[#6A6A6A]">Total Pembayaran</Text>
+                <Text className="text-[11px] text-[#6A6A6A]">
+                  {isEn ? 'Total Payment' : 'Total Pembayaran'}
+                </Text>
                 <Text className="text-[18px] font-bold text-[#FE6900]">
                   {formatRupiah(grandTotal)}
                 </Text>
@@ -710,11 +818,13 @@ export default function SummaryScreen() {
                 className="h-12 px-6 rounded-full bg-[#FE6900] flex-row items-center gap-1.5"
               >
                 <MaterialIcons name="check" size={18} color="#FFFFFF" />
-                <Text className="text-[14px] font-bold text-white">Bayar Sekarang</Text>
+                <Text className="text-[14px] font-bold text-white">
+                  {isEn ? 'Pay Now' : 'Bayar Sekarang'}
+                </Text>
               </TouchableOpacity>
             </View>
-          </View>
-        </View>
+          </Pressable>
+        </Pressable>
       </Modal>
 
       {/* Draft Save Modal (Light Mode) */}
@@ -724,14 +834,25 @@ export default function SummaryScreen() {
         transparent
         onRequestClose={() => setIsDraftModalOpen(false)}
       >
-        <View className="flex-1 justify-end bg-black/45">
-          <View
-            className="w-full max-w-[460px] self-center bg-white rounded-t-[28px] p-5 gap-4"
-            style={{ paddingBottom: Math.max(insets.bottom, 24) }}
+        <Pressable
+          className="flex-1 justify-end"
+          onPress={() => !isSavingDraft && setIsDraftModalOpen(false)}
+        >
+          <Pressable
+            onPress={(e) => e.stopPropagation()}
+            className="w-full max-w-[460px] self-center bg-white rounded-t-[28px] border-t border-x border-[#EAEAEA] p-5 gap-4"
+            style={{
+              paddingBottom: Math.max(insets.bottom, 24),
+              shadowColor: '#000000',
+              shadowOffset: { width: 0, height: -8 },
+              shadowOpacity: 0.12,
+              shadowRadius: 24,
+              elevation: 20,
+            }}
           >
             <View className="flex-row items-center justify-between pb-2 border-b border-[#EFEFEF]">
               <Text className="text-[17px] font-semibold text-[#1A1A1A]">
-                Simpan Draft ke Cloud
+                {isEn ? 'Save Draft to Cloud' : 'Simpan Draft ke Cloud'}
               </Text>
               <TouchableOpacity
                 onPress={() => setIsDraftModalOpen(false)}
@@ -743,17 +864,19 @@ export default function SummaryScreen() {
             </View>
 
             <View className="gap-2">
-              <Text className="text-[13px] text-[#1A1A1A] font-medium">Nama Rakitan</Text>
+              <Text className="text-[13px] text-[#1A1A1A] font-medium">
+                {isEn ? 'Build Name' : 'Nama Rakitan'}
+              </Text>
               <TextInput
                 value={draftName}
                 onChangeText={setDraftName}
                 editable={!isSavingDraft}
-                placeholder="Contoh: PC Gaming 4K RTX"
+                placeholder={isEn ? 'Example: 4K RTX Gaming PC' : 'Contoh: PC Gaming 4K RTX'}
                 placeholderTextColor="#6A6A6A"
                 className="h-12 px-4 rounded-2xl bg-[#F5F5F5] border border-[#E5E5E5] text-[#1A1A1A] text-[14px]"
               />
               <Text className="text-[12px] text-[#6A6A6A]">
-                {filledCount} komponen • {totalWattage}W • {formatRupiah(totalPrice)}
+                {filledCount} {isEn ? 'parts' : 'komponen'} • {totalWattage}W • {formatRupiah(totalPrice)}
               </Text>
             </View>
 
@@ -763,7 +886,9 @@ export default function SummaryScreen() {
                 disabled={isSavingDraft}
                 className="flex-1 h-12 rounded-full bg-[#F2F2F2] items-center justify-center"
               >
-                <Text className="text-[14px] font-semibold text-[#1A1A1A]">Batal</Text>
+                <Text className="text-[14px] font-semibold text-[#1A1A1A]">
+                  {isEn ? 'Cancel' : 'Batal'}
+                </Text>
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -773,12 +898,18 @@ export default function SummaryScreen() {
               >
                 {isSavingDraft && <ActivityIndicator size="small" color="#FFFFFF" />}
                 <Text className="text-[14px] font-bold text-white">
-                  {isSavingDraft ? 'Menyimpan...' : 'Simpan Cloud'}
+                  {isSavingDraft
+                    ? isEn
+                      ? 'Saving...'
+                      : 'Menyimpan...'
+                    : isEn
+                      ? 'Save Cloud'
+                      : 'Simpan Cloud'}
                 </Text>
               </TouchableOpacity>
             </View>
-          </View>
-        </View>
+          </Pressable>
+        </Pressable>
       </Modal>
     </View>
   );

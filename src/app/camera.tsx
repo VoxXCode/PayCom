@@ -19,7 +19,8 @@ export default function CameraScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { target, from } = useLocalSearchParams<{ target?: string; from?: string }>();
-  const { triggerHaptic, setPaymentProofPhoto, setSetupPhoto } = useBuild();
+  const { triggerHaptic, setPaymentProofPhoto, setSetupPhoto, language } = useBuild();
+  const isEn = language === 'en';
 
   const [facing, setFacing] = useState<CameraType>('back');
   const [permission, requestPermission] = useCameraPermissions();
@@ -79,8 +80,8 @@ export default function CameraScreen() {
       }
     } catch (error: any) {
       Alert.alert(
-        'Gagal Mengambil Foto',
-        error?.message || 'Terjadi kesalahan saat memotret.'
+        isEn ? 'Failed to Take Photo' : 'Gagal Mengambil Foto',
+        error?.message || (isEn ? 'An error occurred while capturing.' : 'Terjadi kesalahan saat memotret.')
       );
     } finally {
       setIsCapturing(false);
@@ -94,7 +95,7 @@ export default function CameraScreen() {
         <StatusBar style="dark" />
         <ActivityIndicator size="large" color="#FE6900" />
         <Text className="text-[13px] text-[#6A6A6A] mt-3 font-medium">
-          Memeriksa izin kamera...
+          {isEn ? 'Checking camera permission...' : 'Memeriksa izin kamera...'}
         </Text>
       </View>
     );
@@ -115,10 +116,12 @@ export default function CameraScreen() {
 
           <View className="items-center gap-1.5">
             <Text className="text-[19px] font-bold text-[#1A1A1A] text-center">
-              Izin Kamera Diperlukan
+              {isEn ? 'Camera Permission Required' : 'Izin Kamera Diperlukan'}
             </Text>
             <Text className="text-[13px] text-[#6A6A6A] text-center leading-relaxed">
-              PayCom membutuhkan akses kamera untuk memotret setup PC atau bukti transaksi secara langsung.
+              {isEn
+                ? 'PayCom needs camera access to capture your PC setup or payment proof directly.'
+                : 'PayCom membutuhkan akses kamera untuk memotret setup PC atau bukti transaksi secara langsung.'}
             </Text>
           </View>
 
@@ -129,14 +132,18 @@ export default function CameraScreen() {
               className="w-full h-[52px] rounded-full bg-[#FE6900] items-center justify-center flex-row gap-2"
             >
               <MaterialIcons name="check-circle" size={18} color="#FFFFFF" />
-              <Text className="text-[14px] font-bold text-white">Izinkan Kamera</Text>
+              <Text className="text-[14px] font-bold text-white">
+                {isEn ? 'Allow Camera' : 'Izinkan Kamera'}
+              </Text>
             </TouchableOpacity>
 
             <TouchableOpacity
               onPress={handleClose}
               className="w-full h-[48px] rounded-full bg-white border border-[#E5E5E5] items-center justify-center"
             >
-              <Text className="text-[14px] font-semibold text-[#1A1A1A]">Kembali</Text>
+              <Text className="text-[14px] font-semibold text-[#1A1A1A]">
+                {isEn ? 'Back' : 'Kembali'}
+              </Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -159,10 +166,14 @@ export default function CameraScreen() {
               className="h-11 px-3.5 rounded-full bg-[#F5F5F5] items-center justify-center flex-row gap-1.5"
             >
               <MaterialIcons name="refresh" size={18} color="#1A1A1A" />
-              <Text className="text-[13px] font-semibold text-[#1A1A1A]">Ulangi</Text>
+              <Text className="text-[13px] font-semibold text-[#1A1A1A]">
+                {isEn ? 'Retake' : 'Ulangi'}
+              </Text>
             </TouchableOpacity>
 
-            <Text className="text-[17px] font-semibold text-[#1A1A1A]">Hasil Foto</Text>
+            <Text className="text-[17px] font-semibold text-[#1A1A1A]">
+              {isEn ? 'Photo Preview' : 'Hasil Foto'}
+            </Text>
 
             <View className="w-20" />
           </View>
@@ -190,7 +201,13 @@ export default function CameraScreen() {
             >
               <MaterialIcons name="check" size={19} color="#FFFFFF" />
               <Text className="text-[14px] font-bold text-white">
-                {target === 'invoice' ? 'Lampirkan ke Invoice' : 'Gunakan Foto Ini'}
+                {target === 'invoice'
+                  ? isEn
+                    ? 'Attach to Invoice'
+                    : 'Lampirkan ke Invoice'
+                  : isEn
+                    ? 'Use This Photo'
+                    : 'Gunakan Foto Ini'}
               </Text>
             </TouchableOpacity>
           </View>
@@ -223,12 +240,20 @@ export default function CameraScreen() {
             className="h-11 px-4 rounded-full bg-[#1A1A1A]/80 flex-row items-center gap-1.5"
           >
             <MaterialIcons name="chevron-left" size={22} color="#FFFFFF" />
-            <Text className="text-[13px] font-semibold text-white">Kembali</Text>
+            <Text className="text-[13px] font-semibold text-white">
+              {isEn ? 'Back' : 'Kembali'}
+            </Text>
           </TouchableOpacity>
 
           <View className="h-10 px-4 rounded-full bg-[#1A1A1A]/80 items-center justify-center">
             <Text className="text-[12px] font-semibold text-[#FE6900]">
-              {facing === 'back' ? 'Kamera Belakang' : 'Kamera Depan'}
+              {facing === 'back'
+                ? isEn
+                  ? 'Rear Camera'
+                  : 'Kamera Belakang'
+                : isEn
+                  ? 'Front Camera'
+                  : 'Kamera Depan'}
             </Text>
           </View>
         </View>

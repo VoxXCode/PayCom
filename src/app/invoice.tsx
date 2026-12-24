@@ -6,7 +6,7 @@ import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as DocumentPicker from 'expo-document-picker';
 import * as Clipboard from 'expo-clipboard';
-import { useBuild } from '../context/BuildContext';
+import { useBuild, getSlotLabel } from '../context/BuildContext';
 import PayComLogo from '../components/PayComLogo';
 
 export default function InvoiceScreen() {
@@ -19,11 +19,14 @@ export default function InvoiceScreen() {
     totalPrice,
     totalWattage,
     voucherApplied,
+    language,
     paymentProofPhoto,
     setPaymentProofPhoto,
     triggerHaptic,
     formatRupiah,
   } = useBuild();
+
+  const isEn = language === 'en';
 
   const [document, setDocument] = useState<DocumentPicker.DocumentPickerAsset | null>(null);
   const [invoiceCopied, setInvoiceCopied] = useState<boolean>(false);
@@ -59,23 +62,27 @@ export default function InvoiceScreen() {
       }
     } catch (error: any) {
       Alert.alert(
-        'Gagal Memilih Dokumen',
-        error?.message || 'Tidak dapat membuka pemilih dokumen.'
+        isEn ? 'Failed to Pick Document' : 'Gagal Memilih Dokumen',
+        error?.message ||
+          (isEn ? 'Unable to open document picker.' : 'Tidak dapat membuka pemilih dokumen.')
       );
     }
-  }, [triggerHaptic]);
+  }, [isEn, triggerHaptic]);
 
   const handleCopyInvoice = useCallback(async () => {
     const itemsText = filledSlots
-      .map((s) => `- ${s.name}: ${s.selectedItem!.name} (${formatRupiah(s.selectedItem!.price)})`)
+      .map(
+        (s) =>
+          `- ${getSlotLabel(s, language)}: ${s.selectedItem!.name} (${formatRupiah(s.selectedItem!.price)})`
+      )
       .join('\n');
 
     const summary = [
       'INVOICE PAYCOM STUDIO #PC-8891',
-      `Komponen (${filledCount} Item):`,
-      itemsText || '- Belum ada komponen',
-      `Estimasi Daya: ${totalWattage}W`,
-      `Total Pembayaran: ${formatRupiah(grandTotal)}`,
+      `${isEn ? 'Components' : 'Komponen'} (${filledCount} ${isEn ? 'Items' : 'Item'}):`,
+      itemsText || (isEn ? '- No components selected' : '- Belum ada komponen'),
+      `${isEn ? 'Estimated Power' : 'Estimasi Daya'}: ${totalWattage}W`,
+      `${isEn ? 'Total Payment' : 'Total Pembayaran'}: ${formatRupiah(grandTotal)}`,
     ].join('\n');
 
     await Clipboard.setStringAsync(summary);
@@ -83,10 +90,10 @@ export default function InvoiceScreen() {
     setInvoiceCopied(true);
     if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
     copyTimerRef.current = setTimeout(() => setInvoiceCopied(false), 2000);
-  }, [filledCount, filledSlots, formatRupiah, grandTotal, totalWattage, triggerHaptic]);
+  }, [filledCount, filledSlots, formatRupiah, grandTotal, isEn, language, totalWattage, triggerHaptic]);
 
   const formatFileSize = (bytes?: number) => {
-    if (bytes === undefined || bytes === null) return 'Tidak diketahui';
+    if (bytes === undefined || bytes === null) return isEn ? 'Unknown' : 'Tidak diketahui';
     if (bytes < 1024) return `${bytes} bytes`;
     if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
     return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
@@ -117,7 +124,9 @@ export default function InvoiceScreen() {
         <Text className="text-[17px] font-semibold text-[#1A1A1A]">Invoice #PC-8891</Text>
 
         <View className="px-3 py-1 rounded-full bg-[#FFF3EB]">
-          <Text className="text-[11px] font-semibold text-[#FE6900]">Resmi</Text>
+          <Text className="text-[11px] font-semibold text-[#FE6900]">
+            {isEn ? 'Official' : 'Resmi'}
+          </Text>
         </View>
       </View>
 
@@ -133,25 +142,33 @@ export default function InvoiceScreen() {
               <View>
                 <PayComLogo variant="orange" size="sm" />
                 <Text className="text-[11px] text-[#6A6A6A] mt-1">
-                  Laboratorium Perakitan PC Resmi
+                  {isEn ? 'Official PC Assembly Lab' : 'Laboratorium Perakitan PC Resmi'}
                 </Text>
               </View>
               <View className="items-end">
-                <Text className="text-[10px] text-[#6A6A6A]">Tanggal</Text>
-                <Text className="text-[12px] font-semibold text-[#1A1A1A]">20 Oktober 2026</Text>
+                <Text className="text-[10px] text-[#6A6A6A]">{isEn ? 'Date' : 'Tanggal'}</Text>
+                <Text className="text-[12px] font-semibold text-[#1A1A1A]">
+                  {isEn ? 'October 20, 2026' : '20 Oktober 2026'}
+                </Text>
               </View>
             </View>
 
             <View className="flex-row justify-between">
               <View>
-                <Text className="text-[10px] text-[#6A6A6A]">Penerima</Text>
+                <Text className="text-[10px] text-[#6A6A6A]">
+                  {isEn ? 'Recipient' : 'Penerima'}
+                </Text>
                 <Text className="text-[13px] font-semibold text-[#1A1A1A]">Builder PayCom</Text>
                 <Text className="text-[11px] text-[#6A6A6A]">Malang, Jawa Timur</Text>
               </View>
               <View className="items-end">
-                <Text className="text-[10px] text-[#6A6A6A]">Estimasi Daya</Text>
+                <Text className="text-[10px] text-[#6A6A6A]">
+                  {isEn ? 'Estimated Power' : 'Estimasi Daya'}
+                </Text>
                 <Text className="text-[13px] font-bold text-[#FE6900]">{totalWattage} Watt</Text>
-                <Text className="text-[11px] text-[#6A6A6A]">{filledCount} Komponen</Text>
+                <Text className="text-[11px] text-[#6A6A6A]">
+                  {filledCount} {isEn ? 'Parts' : 'Komponen'}
+                </Text>
               </View>
             </View>
           </View>
@@ -159,12 +176,12 @@ export default function InvoiceScreen() {
           {/* Components Breakdown */}
           <View className="rounded-[20px] bg-white border border-[#ECECEC] p-4 gap-3">
             <Text className="text-[15px] font-semibold text-[#1A1A1A] pb-2 border-b border-[#F0F0F0]">
-              Daftar Komponen ({filledCount} Item)
+              {isEn ? `Components List (${filledCount} Items)` : `Daftar Komponen (${filledCount} Item)`}
             </Text>
 
             {filledCount === 0 ? (
               <Text className="text-[12px] text-[#6A6A6A] py-2">
-                Belum ada komponen yang dipilih.
+                {isEn ? 'No components selected yet.' : 'Belum ada komponen yang dipilih.'}
               </Text>
             ) : (
               filledSlots.map((slot) => {
@@ -181,7 +198,7 @@ export default function InvoiceScreen() {
                     />
                     <View className="flex-1">
                       <Text className="text-[10px] text-[#FE6900] font-semibold uppercase">
-                        {slot.name} ({slot.category})
+                        {getSlotLabel(slot, language)} ({slot.category})
                       </Text>
                       <Text className="text-[13px] text-[#1A1A1A] font-medium" numberOfLines={1}>
                         {item.name}
@@ -197,21 +214,33 @@ export default function InvoiceScreen() {
 
             <View className="gap-2 pt-1">
               <View className="flex-row justify-between">
-                <Text className="text-[12px] text-[#6A6A6A]">Subtotal Komponen</Text>
+                <Text className="text-[12px] text-[#6A6A6A]">
+                  {isEn ? 'Components Subtotal' : 'Subtotal Komponen'}
+                </Text>
                 <Text className="text-[12px] font-semibold text-[#1A1A1A]">
                   {formatRupiah(totalPrice)}
                 </Text>
               </View>
               <View className="flex-row justify-between">
-                <Text className="text-[12px] text-[#6A6A6A]">Jasa Perakitan & Cable Mgmt</Text>
-                <Text className="text-[12px] font-semibold text-[#22C55E]">Gratis</Text>
+                <Text className="text-[12px] text-[#6A6A6A]">
+                  {isEn ? 'Assembly & Cable Mgmt' : 'Jasa Perakitan & Cable Mgmt'}
+                </Text>
+                <Text className="text-[12px] font-semibold text-[#22C55E]">
+                  {isEn ? 'Free' : 'Gratis'}
+                </Text>
               </View>
               <View className="flex-row justify-between">
-                <Text className="text-[12px] text-[#6A6A6A]">Stress Test 24 Jam Non-Stop</Text>
-                <Text className="text-[12px] font-semibold text-[#22C55E]">Termasuk</Text>
+                <Text className="text-[12px] text-[#6A6A6A]">
+                  {isEn ? '24h Non-Stop Stress Test' : 'Stress Test 24 Jam Non-Stop'}
+                </Text>
+                <Text className="text-[12px] font-semibold text-[#22C55E]">
+                  {isEn ? 'Included' : 'Termasuk'}
+                </Text>
               </View>
               <View className="flex-row justify-between">
-                <Text className="text-[12px] text-[#6A6A6A]">Asuransi & Packing Kayu</Text>
+                <Text className="text-[12px] text-[#6A6A6A]">
+                  {isEn ? 'Insurance & Wooden Crate' : 'Asuransi & Packing Kayu'}
+                </Text>
                 <Text className="text-[12px] font-semibold text-[#1A1A1A]">
                   {formatRupiah(shippingFee)}
                 </Text>
@@ -219,12 +248,16 @@ export default function InvoiceScreen() {
               {discount > 0 && (
                 <View className="flex-row justify-between">
                   <Text className="text-[12px] text-[#FE6900]">Voucher (NEONPC2025)</Text>
-                  <Text className="text-[12px] font-semibold text-[#FE6900]">-Rp 500.000</Text>
+                  <Text className="text-[12px] font-semibold text-[#FE6900]">
+                    -{formatRupiah(discount)}
+                  </Text>
                 </View>
               )}
 
               <View className="flex-row justify-between pt-3 border-t border-[#F0F0F0] items-center">
-                <Text className="text-[14px] font-semibold text-[#1A1A1A]">Total Pembayaran</Text>
+                <Text className="text-[14px] font-semibold text-[#1A1A1A]">
+                  {isEn ? 'Total Payment' : 'Total Pembayaran'}
+                </Text>
                 <Text className="text-[19px] font-bold text-[#FE6900]">
                   {formatRupiah(grandTotal)}
                 </Text>
@@ -238,7 +271,7 @@ export default function InvoiceScreen() {
               <View className="flex-row items-center gap-2">
                 <MaterialIcons name="attach-file" size={18} color="#FE6900" />
                 <Text className="text-[14px] font-semibold text-[#1A1A1A]">
-                  Bukti Pembayaran / Dokumen
+                  {isEn ? 'Payment Proof / Document' : 'Bukti Pembayaran / Dokumen'}
                 </Text>
               </View>
               {document && (
@@ -246,7 +279,9 @@ export default function InvoiceScreen() {
                   onPress={() => setDocument(null)}
                   className="px-2.5 py-1 rounded-full bg-[#FEF2F2]"
                 >
-                  <Text className="text-[10px] font-semibold text-[#DC2626]">Hapus File</Text>
+                  <Text className="text-[10px] font-semibold text-[#DC2626]">
+                    {isEn ? 'Remove File' : 'Hapus File'}
+                  </Text>
                 </TouchableOpacity>
               )}
             </View>
@@ -258,7 +293,9 @@ export default function InvoiceScreen() {
                 className="flex-1 h-12 rounded-2xl bg-[#1A1A1A] flex-row items-center justify-center gap-1.5"
               >
                 <MaterialIcons name="upload-file" size={17} color="#FFFFFF" />
-                <Text className="text-[13px] font-semibold text-white">Pilih Dokumen</Text>
+                <Text className="text-[13px] font-semibold text-white">
+                  {isEn ? 'Pick Document' : 'Pilih Dokumen'}
+                </Text>
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -269,7 +306,9 @@ export default function InvoiceScreen() {
                 className="flex-1 h-12 rounded-2xl bg-white border border-[#E5E5E5] flex-row items-center justify-center gap-1.5"
               >
                 <MaterialIcons name="photo-camera" size={17} color="#1A1A1A" />
-                <Text className="text-[13px] font-semibold text-[#1A1A1A]">Ambil Foto</Text>
+                <Text className="text-[13px] font-semibold text-[#1A1A1A]">
+                  {isEn ? 'Take Photo' : 'Ambil Foto'}
+                </Text>
               </TouchableOpacity>
             </View>
 
@@ -278,13 +317,15 @@ export default function InvoiceScreen() {
               <View className="p-3 rounded-2xl bg-white gap-2">
                 <View className="flex-row items-center justify-between">
                   <Text className="text-[11px] font-semibold text-[#22C55E] uppercase">
-                    Foto Bukti Terlampir (Kamera)
+                    {isEn ? 'Proof Photo Attached (Camera)' : 'Foto Bukti Terlampir (Kamera)'}
                   </Text>
                   <TouchableOpacity
                     onPress={() => setPaymentProofPhoto(null)}
                     className="px-2.5 py-1 rounded-full bg-[#FEF2F2]"
                   >
-                    <Text className="text-[10px] font-semibold text-[#DC2626]">Hapus Foto</Text>
+                    <Text className="text-[10px] font-semibold text-[#DC2626]">
+                      {isEn ? 'Remove Photo' : 'Hapus Foto'}
+                    </Text>
                   </TouchableOpacity>
                 </View>
                 <View className="w-full h-44 rounded-xl overflow-hidden bg-[#F2F2F2]">
@@ -302,14 +343,14 @@ export default function InvoiceScreen() {
               <View className="p-3.5 rounded-2xl bg-white gap-1.5">
                 <View>
                   <Text className="text-[10px] text-[#6A6A6A] uppercase font-semibold">
-                    Nama File
+                    {isEn ? 'File Name' : 'Nama File'}
                   </Text>
                   <Text className="text-[13px] text-[#1A1A1A] font-semibold">{document.name}</Text>
                 </View>
                 <View className="flex-row gap-4 mt-1">
                   <View className="flex-1">
                     <Text className="text-[10px] text-[#6A6A6A] uppercase font-semibold">
-                      Ukuran
+                      {isEn ? 'Size' : 'Ukuran'}
                     </Text>
                     <Text className="text-[12px] text-[#1A1A1A]">{formatFileSize(document.size)}</Text>
                   </View>
@@ -318,7 +359,7 @@ export default function InvoiceScreen() {
                       MIME Type
                     </Text>
                     <Text className="text-[12px] text-[#1A1A1A]">
-                      {document.mimeType ?? 'Tidak diketahui'}
+                      {document.mimeType ?? (isEn ? 'Unknown' : 'Tidak diketahui')}
                     </Text>
                   </View>
                 </View>
@@ -331,7 +372,9 @@ export default function InvoiceScreen() {
               </View>
             ) : !paymentProofPhoto ? (
               <Text className="text-[12px] text-[#6A6A6A] leading-relaxed">
-                Pilih file PDF/gambar dari perangkat atau ambil foto langsung untuk melampirkan bukti transaksi.
+                {isEn
+                  ? 'Select a PDF/image file from your device or take a photo directly to attach payment proof.'
+                  : 'Pilih file PDF/gambar dari perangkat atau ambil foto langsung untuk melampirkan bukti transaksi.'}
               </Text>
             ) : null}
           </View>
@@ -352,7 +395,13 @@ export default function InvoiceScreen() {
                 className="text-[13px] font-semibold"
                 style={{ color: invoiceCopied ? '#22C55E' : '#1A1A1A' }}
               >
-                {invoiceCopied ? 'Ringkasan Invoice Tersalin!' : 'Salin Ringkasan Invoice'}
+                {invoiceCopied
+                  ? isEn
+                    ? 'Invoice Summary Copied!'
+                    : 'Ringkasan Invoice Tersalin!'
+                  : isEn
+                    ? 'Copy Invoice Summary'
+                    : 'Salin Ringkasan Invoice'}
               </Text>
             </TouchableOpacity>
 
@@ -362,7 +411,9 @@ export default function InvoiceScreen() {
               className="w-full h-[54px] rounded-full bg-[#FE6900] items-center justify-center flex-row gap-2"
             >
               <MaterialIcons name="check" size={19} color="#FFFFFF" />
-              <Text className="text-[14px] font-bold text-white">Selesai & Kembali</Text>
+              <Text className="text-[14px] font-bold text-white">
+                {isEn ? 'Done & Back' : 'Selesai & Kembali'}
+              </Text>
             </TouchableOpacity>
           </View>
         </View>

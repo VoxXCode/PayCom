@@ -1,7 +1,13 @@
-import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Platform } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
+import * as SecureStore from 'expo-secure-store';
+import { useAuth } from './AuthContext';
+
+export type AppLanguage = 'id' | 'en';
+export const USD_EXCHANGE_RATE = 16000;
+const LANGUAGE_STORAGE_KEY = 'paycom_app_language';
 
 export type CatalogItem = {
   id: string;
@@ -153,11 +159,28 @@ export const DEFAULT_SLOTS: BuildSlot[] = [
   { id: 'slot-ssd', category: 'SSD', name: 'Penyimpanan SSD', icon: 'save', selectedItem: null }
 ];
 
-export function formatRupiah(price: number): string {
-  return 'Rp ' + price.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+export function getSlotLabel(slot: Pick<BuildSlot, 'category' | 'name'>, language: AppLanguage = 'id'): string {
+  if (language === 'en') {
+    if (slot.category === 'GPU') return 'Graphics Card';
+    if (slot.category === 'SSD') return 'SSD Storage';
+  }
+  return slot.name;
 }
 
-export function formatCompactRupiah(price: number): string {
+export function formatRupiah(price: number, language: AppLanguage = 'id'): string {
+  if (language === 'en') {
+    const usd = Math.round(price / USD_EXCHANGE_RATE);
+    return '$' + usd.toLocaleString('en-US');
+  }
+  return 'Rp ' + Math.round(price).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
+export function formatCompactRupiah(price: number, language: AppLanguage = 'id'): string {
+  if (language === 'en') {
+    const usd = Math.round(price / USD_EXCHANGE_RATE);
+    if (usd <= 0) return '$0';
+    return '$' + usd.toLocaleString('en-US');
+  }
   if (price <= 0) return 'Rp 0';
   if (price >= 1_000_000) {
     const jt = price / 1_000_000;
@@ -167,7 +190,7 @@ export function formatCompactRupiah(price: number): string {
   if (price >= 1_000) {
     return `Rp ${Math.round(price / 1_000)} rb`;
   }
-  return formatRupiah(price);
+  return formatRupiah(price, 'id');
 }
 
 type BuildContextType = {
@@ -183,6 +206,8 @@ type BuildContextType = {
   setVoucherApplied: (val: boolean) => void;
   hapticsEnabled: boolean;
   setHapticsEnabled: (val: boolean) => void;
+  language: AppLanguage;
+  setLanguage: (lang: AppLanguage) => void;
   triggerHaptic: (type?: 'light' | 'medium' | 'success' | 'warning') => Promise<void>;
   paymentProofPhoto: string | null;
   setPaymentProofPhoto: (uri: string | null) => void;
@@ -202,12 +227,56 @@ type BuildContextType = {
 const BuildContext = createContext<BuildContextType | null>(null);
 
 export function BuildProvider({ children }: { children: React.ReactNode }) {
+  const { user } = useAuth();
   const [slots, setSlots] = useState<BuildSlot[]>(DEFAULT_SLOTS);
   const [voucherApplied, setVoucherApplied] = useState<boolean>(true);
-  const [hapticsEnabled, setHapticsEnabled] = useState<boolean>(true);
+  const [hapticsEnabled, setHapticsEnabled] = useState<boolean>(false);
+  const [language, setLanguageState] = useState<AppLanguage>('id');
   const [paymentProofPhoto, setPaymentProofPhoto] = useState<string | null>(null);
   const [setupPhoto, setSetupPhoto] = useState<string | null>(null);
   const [benchmarkTrigger, setBenchmarkTrigger] = useState<number>(0);
+
+  useEffect(() => {
+    setHapticsEnabled(false);
+  }, [user?.id]);
+
+  useEffect(() => {
+    let mounted = true;
+    const loadLanguage = async () => {
+      try {
+        const saved =
+          Platform.OS === 'web'
+            ? typeof localStorage !== 'undefined'
+              ? localStorage.getItem(LANGUAGE_STORAGE_KEY)
+              : null
+            : await SecureStore.getItemAsync(LANGUAGE_STORAGE_KEY);
+        if (mounted && (saved === 'id' || saved === 'en')) {
+          setLanguageState(saved);
+        }
+      } catch {
+        // Fallback to default Indonesian
+      }
+    };
+    void loadLanguage();
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const setLanguage = useCallback((nextLanguage: AppLanguage) => {
+    setLanguageState(nextLanguage);
+    try {
+      if (Platform.OS === 'web') {
+        if (typeof localStorage !== 'undefined') {
+          localStorage.setItem(LANGUAGE_STORAGE_KEY, nextLanguage);
+        }
+      } else {
+        void SecureStore.setItemAsync(LANGUAGE_STORAGE_KEY, nextLanguage);
+      }
+    } catch {
+      // Ignore storage persistence errors
+    }
+  }, []);
 
   // Derived build metrics computed synchronously via useMemo (avoids redundant double-renders)
   const { filledSlots, filledCount, totalPrice, totalWattage, capacityPercent, bottleneckText } =
@@ -226,8 +295,12 @@ export function BuildProvider({ children }: { children: React.ReactNode }) {
         hasCpu && hasGpu
           ? '1.2% (Optimal)'
           : nextCount > 0
-            ? 'Menunggu CPU & GPU'
-            : 'Belum Aktif';
+            ? language === 'en'
+              ? 'Waiting for CPU & GPU'
+              : 'Menunggu CPU & GPU'
+            : language === 'en'
+              ? 'Inactive'
+              : 'Belum Aktif';
 
       return {
         filledSlots: nextFilled,
@@ -237,7 +310,7 @@ export function BuildProvider({ children }: { children: React.ReactNode }) {
         capacityPercent: nextCapacity,
         bottleneckText: nextBottleneck,
       };
-    }, [slots]);
+    }, [slots, language]);
 
   const triggerHaptic = useCallback(
     async (type: 'light' | 'medium' | 'success' | 'warning' = 'light') => {
@@ -299,6 +372,16 @@ export function BuildProvider({ children }: { children: React.ReactNode }) {
     setBenchmarkTrigger((prev) => prev + 1);
   }, [triggerHaptic]);
 
+  const formatPrice = useCallback(
+    (price: number) => formatRupiah(price, language),
+    [language]
+  );
+
+  const formatCompactPrice = useCallback(
+    (price: number) => formatCompactRupiah(price, language),
+    [language]
+  );
+
   const value = useMemo<BuildContextType>(
     () => ({
       slots,
@@ -313,6 +396,8 @@ export function BuildProvider({ children }: { children: React.ReactNode }) {
       setVoucherApplied,
       hapticsEnabled,
       setHapticsEnabled,
+      language,
+      setLanguage,
       triggerHaptic,
       paymentProofPhoto,
       setPaymentProofPhoto,
@@ -325,8 +410,8 @@ export function BuildProvider({ children }: { children: React.ReactNode }) {
       quickFill,
       resetSlots,
       loadSlots,
-      formatRupiah,
-      formatCompactRupiah,
+      formatRupiah: formatPrice,
+      formatCompactRupiah: formatCompactPrice,
     }),
     [
       slots,
@@ -338,6 +423,8 @@ export function BuildProvider({ children }: { children: React.ReactNode }) {
       bottleneckText,
       voucherApplied,
       hapticsEnabled,
+      language,
+      setLanguage,
       triggerHaptic,
       paymentProofPhoto,
       setupPhoto,
@@ -348,6 +435,8 @@ export function BuildProvider({ children }: { children: React.ReactNode }) {
       quickFill,
       resetSlots,
       loadSlots,
+      formatPrice,
+      formatCompactPrice,
     ]
   );
 

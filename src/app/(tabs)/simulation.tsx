@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Alert, ActivityIndicator, TextInput } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, Alert, ActivityIndicator, Modal, Pressable } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
@@ -25,9 +25,7 @@ export default function SimulationScreen() {
   const {
     filledCount,
     totalWattage,
-    totalPrice,
     bottleneckText,
-    formatRupiah,
   } = useBuild();
 
   const [externalProducts, setExternalProducts] = useState<ExternalProduct[]>([]);
@@ -36,6 +34,7 @@ export default function SimulationScreen() {
   const [apiError, setApiError] = useState<string | null>(null);
   const [isGridView, setIsGridView] = useState<boolean>(true);
   const [sortOption, setSortOption] = useState<'default' | 'price-asc' | 'price-desc' | 'rating'>('default');
+  const [isSortMenuOpen, setIsSortMenuOpen] = useState<boolean>(false);
 
   const [isBenchmarking, setIsBenchmarking] = useState<boolean>(false);
   const [benchmarkProgressText, setBenchmarkProgressText] = useState<string>('Siap menjalankan simulasi rakitan.');
@@ -99,7 +98,7 @@ export default function SimulationScreen() {
       totalWattage,
       filledCount,
       750,
-      (stageNumber, stageName) => {
+      (_stageNumber, stageName) => {
         setBenchmarkProgressText(stageName);
       }
     )
@@ -148,19 +147,19 @@ export default function SimulationScreen() {
   });
 
   return (
-    <View className="flex-1 bg-[#0b0f19] relative">
+    <View className="flex-1 bg-[#0b132b] relative">
       <StatusBar style="light" />
 
-      {/* Top Header matching Screen 3 "Electronics Collection" */}
-      <View 
-        className="w-full z-40 bg-[#0b0f19]/95 border-b border-[#1e293b]"
+      {/* Top Header */}
+      <View
+        className="w-full z-40 bg-[#0f172a] border-b border-[#1e293b]"
         style={{ paddingTop: Math.max(insets.top, 14) }}
       >
         <View className="h-14 px-4 flex-row items-center justify-between">
           <View className="flex-row items-center gap-2">
-            <TouchableOpacity 
+            <TouchableOpacity
               onPress={() => router.push('/(tabs)')}
-              className="w-8 h-8 rounded-xl bg-[#151c2c] border border-[#222f46] items-center justify-center"
+              className="w-8 h-8 rounded-xl bg-[#131d3b] border border-[#3b82f6]/40 items-center justify-center"
             >
               <MaterialIcons name="arrow-back" size={18} color="#94a3b8" />
             </TouchableOpacity>
@@ -169,34 +168,30 @@ export default function SimulationScreen() {
             </Text>
           </View>
 
-          {/* Sort Dropdown & View Mode */}
           <View className="flex-row items-center gap-2">
-            <TouchableOpacity 
-              onPress={() => {
-                const nextSort = sortOption === 'default' ? 'price-asc' : sortOption === 'price-asc' ? 'price-desc' : sortOption === 'price-desc' ? 'rating' : 'default';
-                setSortOption(nextSort);
-              }}
-              className="h-8 px-2.5 rounded-xl bg-[#151c2c] border border-[#222f46] flex-row items-center gap-1"
+            <TouchableOpacity
+              onPress={() => setIsSortMenuOpen(true)}
+              className="h-8 px-2.5 rounded-xl bg-[#131d3b] border border-[#3b82f6]/40 flex-row items-center gap-1"
             >
-              <Text className="text-[11px] font-semibold text-[#94a3b8]">
+              <Text className="text-[11px] font-semibold text-[#e2e8f0]">
                 {sortOption === 'default' ? 'Sort' : sortOption === 'price-asc' ? 'Harga ↑' : sortOption === 'price-desc' ? 'Harga ↓' : 'Rating ★'}
               </Text>
-              <MaterialIcons name="keyboard-arrow-down" size={16} color="#94a3b8" />
+              <MaterialIcons name={isSortMenuOpen ? "keyboard-arrow-up" : "keyboard-arrow-down"} size={16} color="#94a3b8" />
             </TouchableOpacity>
 
-            <TouchableOpacity 
+            <TouchableOpacity
               onPress={() => setIsGridView(!isGridView)}
-              className="w-8 h-8 rounded-xl bg-[#151c2c] border border-[#222f46] items-center justify-center"
+              className="w-8 h-8 rounded-xl bg-[#2563eb]/20 border border-[#3b82f6]/50 items-center justify-center"
             >
-              <MaterialIcons name={isGridView ? "view-list" : "grid-view"} size={16} color="#38bdf8" />
+              <MaterialIcons name={isGridView ? "view-list" : "grid-view"} size={16} color="#60a5fa" />
             </TouchableOpacity>
           </View>
         </View>
 
-        {/* Category Pills horizontally scrollable matching reference */}
+        {/* Category Pills */}
         <View className="pb-3 pt-1">
-          <ScrollView 
-            horizontal 
+          <ScrollView
+            horizontal
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}
           >
@@ -208,13 +203,13 @@ export default function SimulationScreen() {
                   onPress={() => setSelectedCategory(cat.key)}
                   activeOpacity={0.8}
                   className={`px-4 py-2 rounded-full border ${
-                    isActive 
-                      ? 'bg-[#2563eb] border-[#2563eb]' 
-                      : 'bg-[#151c2c] border-[#222f46]'
+                    isActive
+                      ? 'bg-[#2563eb] border-[#2563eb]'
+                      : 'bg-[#131d3b] border-[#3b82f6]/40'
                   }`}
                 >
                   <Text className={`text-[12px] font-bold ${
-                    isActive ? 'text-white' : 'text-[#94a3b8]'
+                    isActive ? 'text-white' : 'text-[#cbd5e1]'
                   }`}>
                     {cat.label}
                   </Text>
@@ -226,7 +221,7 @@ export default function SimulationScreen() {
       </View>
 
       <ScrollView
-        className="flex-1 w-full bg-[#0b0f19]"
+        className="flex-1 w-full bg-[#0b132b]"
         contentContainerStyle={{
           paddingTop: 14,
           paddingBottom: 40 + 64 + Math.max(insets.bottom, 16),
@@ -235,24 +230,24 @@ export default function SimulationScreen() {
         showsVerticalScrollIndicator={false}
       >
         {/* Benchmark Simulation Telemetry Card */}
-        <View className="rounded-2xl bg-[#151c2c] border border-[#222f46] p-4 mb-5 shadow-sm">
-          <TouchableOpacity 
+        <View className="rounded-2xl bg-[#131d3b] border border-[#3b82f6]/50 p-4 mb-5 shadow-sm">
+          <TouchableOpacity
             onPress={() => setShowBenchmarkSuite(!showBenchmarkSuite)}
             className="flex-row items-center justify-between"
           >
-            <View className="flex-row items-center gap-2">
-              <View className="w-8 h-8 rounded-xl bg-blue-600/20 border border-blue-500/30 items-center justify-center">
-                <MaterialIcons name="speed" size={18} color="#38bdf8" />
+            <View className="flex-row items-center gap-2.5">
+              <View className="w-9 h-9 rounded-xl bg-[#2563eb]/20 border border-[#3b82f6]/50 items-center justify-center">
+                <MaterialIcons name="speed" size={18} color="#60a5fa" />
               </View>
               <View>
                 <Text className="text-[14px] font-bold text-white">Simulasi Benchmark Rig</Text>
-                <Text className="text-[11px] text-[#94a3b8]">Uji beban performa & tegangan daya</Text>
+                <Text className="text-[11px] text-[#cbd5e1]">Uji beban performa & tegangan daya</Text>
               </View>
             </View>
-            <MaterialIcons 
-              name={showBenchmarkSuite ? "expand-less" : "expand-more"} 
-              size={22} 
-              color="#94a3b8" 
+            <MaterialIcons
+              name={showBenchmarkSuite ? "expand-less" : "expand-more"}
+              size={22}
+              color="#94a3b8"
             />
           </TouchableOpacity>
 
@@ -260,26 +255,26 @@ export default function SimulationScreen() {
             <View className="mt-4 pt-3 border-t border-[#1e293b] gap-3">
               {/* Telemetry Stats */}
               <View className="flex-row gap-2">
-                <View className="flex-1 bg-[#0f1422] p-2.5 rounded-xl border border-[#1e293b]">
-                  <Text className="text-[10px] text-[#64748b]">Slot Rig</Text>
+                <View className="flex-1 bg-[#0b132b] p-2.5 rounded-xl border border-[#1e293b]">
+                  <Text className="text-[10px] text-[#94a3b8]">Slot Rig</Text>
                   <Text className="text-[13px] font-bold text-white mt-0.5">{filledCount}/5 Terpasang</Text>
                 </View>
-                <View className="flex-1 bg-[#0f1422] p-2.5 rounded-xl border border-[#1e293b]">
-                  <Text className="text-[10px] text-[#64748b]">Daya Sistem</Text>
-                  <Text className="text-[13px] font-bold text-[#38bdf8] mt-0.5">{totalWattage} Watt</Text>
+                <View className="flex-1 bg-[#0b132b] p-2.5 rounded-xl border border-[#1e293b]">
+                  <Text className="text-[10px] text-[#94a3b8]">Daya Sistem</Text>
+                  <Text className="text-[13px] font-bold text-[#60a5fa] mt-0.5">{totalWattage} Watt</Text>
                 </View>
-                <View className="flex-1 bg-[#0f1422] p-2.5 rounded-xl border border-[#1e293b]">
-                  <Text className="text-[10px] text-[#64748b]">Bottleneck</Text>
+                <View className="flex-1 bg-[#0b132b] p-2.5 rounded-xl border border-[#1e293b]">
+                  <Text className="text-[10px] text-[#94a3b8]">Bottleneck</Text>
                   <Text className="text-[12px] font-bold text-white mt-0.5" numberOfLines={1}>{bottleneckText}</Text>
                 </View>
               </View>
 
               {/* Status bar */}
-              <View className="p-3 rounded-xl bg-[#0f1422] border border-[#1e293b] flex-row items-center gap-2.5">
+              <View className="p-3 rounded-xl bg-[#0b132b] border border-[#1e293b] flex-row items-center gap-2.5">
                 {isBenchmarking ? (
-                  <ActivityIndicator size="small" color="#38bdf8" />
+                  <ActivityIndicator size="small" color="#60a5fa" />
                 ) : (
-                  <MaterialIcons name="insights" size={18} color="#38bdf8" />
+                  <MaterialIcons name="insights" size={18} color="#60a5fa" />
                 )}
                 <Text className="text-[11px] text-white font-medium flex-1">
                   {benchmarkProgressText}
@@ -292,7 +287,7 @@ export default function SimulationScreen() {
                   disabled={isBenchmarking}
                   onPress={handleStartBenchmark}
                   activeOpacity={0.85}
-                  className={`flex-1 py-3 px-3 rounded-xl flex-row items-center justify-center gap-1.5 bg-[#2563eb] shadow-md shadow-blue-600/30 ${
+                  className={`flex-1 py-3 px-3 rounded-xl flex-row items-center justify-center gap-1.5 bg-[#2563eb] ${
                     isBenchmarking ? 'opacity-60' : 'active:bg-blue-700'
                   }`}
                 >
@@ -305,7 +300,7 @@ export default function SimulationScreen() {
                 <TouchableOpacity
                   disabled={isBenchmarking}
                   onPress={handleTestRejectCondition}
-                  className="px-3 py-3 rounded-xl bg-red-950/40 border border-red-500/30 flex-row items-center justify-center gap-1"
+                  className="px-3 py-3 rounded-xl bg-red-950/50 border border-red-500/40 flex-row items-center justify-center gap-1"
                 >
                   <MaterialIcons name="warning" size={16} color="#f87171" />
                   <Text className="text-red-400 text-[11px] font-bold">Demo .reject()</Text>
@@ -320,21 +315,21 @@ export default function SimulationScreen() {
               )}
 
               {benchmarkReport && (
-                <View className="p-3.5 rounded-xl bg-blue-950/20 border border-blue-500/30 gap-2">
+                <View className="p-3.5 rounded-xl bg-[#0b132b] border border-[#3b82f6]/50 gap-2">
                   <View className="flex-row items-center justify-between">
                     <View>
-                      <Text className="text-[10px] text-[#38bdf8] font-bold uppercase">Skor Benchmark Rig</Text>
+                      <Text className="text-[10px] text-[#60a5fa] font-bold uppercase">Skor Benchmark Rig</Text>
                       <Text className="text-[20px] font-extrabold text-white mt-0.5">
                         {benchmarkReport.overallScore.toLocaleString('id-ID')} Pts
                       </Text>
                     </View>
-                    <View className="px-3 py-1 rounded-xl bg-blue-500/20 border border-blue-400/30 items-end">
-                      <Text className="text-[9px] text-[#94a3b8]">Tier Kinerja</Text>
-                      <Text className="text-[12px] font-bold text-[#38bdf8]">{benchmarkReport.tier}</Text>
+                    <View className="px-3 py-1 rounded-xl bg-[#2563eb]/25 border border-[#3b82f6]/40 items-end">
+                      <Text className="text-[9px] text-[#cbd5e1]">Tier Kinerja</Text>
+                      <Text className="text-[12px] font-bold text-[#60a5fa]">{benchmarkReport.tier}</Text>
                     </View>
                   </View>
 
-                  <Text className="text-[11px] text-slate-300 bg-[#0f1422] p-2 rounded-lg">
+                  <Text className="text-[11px] text-[#e2e8f0] bg-[#131d3b] p-2 rounded-lg">
                     {benchmarkReport.powerSafety}
                   </Text>
 
@@ -345,13 +340,13 @@ export default function SimulationScreen() {
                           <MaterialIcons
                             name={stg.status === 'passed' ? 'check-circle' : 'warning'}
                             size={14}
-                            color={stg.status === 'passed' ? '#38bdf8' : '#f87171'}
+                            color={stg.status === 'passed' ? '#60a5fa' : '#f87171'}
                           />
                           <Text className="text-[11px] text-white" numberOfLines={1}>
                             {stg.stageName}
                           </Text>
                         </View>
-                        <Text className="text-[11px] font-mono font-bold text-[#38bdf8]">
+                        <Text className="text-[11px] font-mono font-bold text-[#60a5fa]">
                           {stg.score.toLocaleString('id-ID')}
                         </Text>
                       </View>
@@ -366,24 +361,24 @@ export default function SimulationScreen() {
         {/* Section Header: Hardware Catalog */}
         <View className="flex-row items-center justify-between mb-3">
           <View>
-            <Text className="text-[16px] font-extrabold text-white">
-              Koleksi Hardware ({sortedProducts.length})
+            <Text className="text-[16px] font-extrabold text-white uppercase tracking-tight">
+              Koleksi Hardware
             </Text>
-            <Text className="text-[11px] text-[#94a3b8]">
-              Data live dari DummyJSON External API
+            <Text className="text-[11px] text-[#cbd5e1]">
+              Gunakan template langsung yang kita sediakan untuk membadingkan dengan komponenmu
             </Text>
           </View>
 
           <TouchableOpacity
             onPress={handleReloadWithPromise}
-            className="px-2.5 py-1.5 rounded-xl bg-[#151c2c] border border-[#222f46] flex-row items-center gap-1"
+            className="px-2.5 py-1.5 rounded-xl bg-[#131d3b] border border-[#3b82f6]/50 flex-row items-center gap-1"
           >
-            <MaterialIcons name="sync" size={14} color="#38bdf8" />
-            <Text className="text-[11px] text-[#38bdf8] font-bold">Refresh .then()</Text>
+            <MaterialIcons name="sync" size={14} color="#60a5fa" />
+            <Text className="text-[11px] text-[#60a5fa] font-bold">Refresh</Text>
           </TouchableOpacity>
         </View>
 
-        {/* Products Display (Grid matching Screen 3 or List) */}
+        {/* Products Display */}
         {isLoadingApi ? (
           <Loading message={`Mengambil data katalog "${selectedCategory}"...`} />
         ) : apiError ? (
@@ -392,20 +387,21 @@ export default function SimulationScreen() {
             onRetry={() => loadExternalApiData(selectedCategory)}
           />
         ) : isGridView ? (
-          <View className="flex-row flex-wrap justify-between">
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -6 }}>
             {sortedProducts.map((prod) => (
-              <ExternalProductCard
-                key={prod.id}
-                product={prod}
-                isGrid={true}
-                onPress={() => {
-                  Alert.alert(
-                    prod.title,
-                    `Brand: ${prod.brand || '-'}\nKategori: ${prod.category}\nHarga: $${prod.price}\nStok: ${prod.stock}\nRating: ⭐ ${prod.rating}\n\nDeskripsi:\n${prod.description}`,
-                    [{ text: 'Tutup' }]
-                  );
-                }}
-              />
+              <View key={prod.id} style={{ width: '50%', padding: 6 }}>
+                <ExternalProductCard
+                  product={prod}
+                  isGrid={true}
+                  onPress={() => {
+                    Alert.alert(
+                      prod.title,
+                      `Brand: ${prod.brand || '-'}\nKategori: ${prod.category}\nHarga: $${prod.price}\nStok: ${prod.stock}\nRating: ⭐ ${prod.rating}\n\nDeskripsi:\n${prod.description}`,
+                      [{ text: 'Tutup' }]
+                    );
+                  }}
+                />
+              </View>
             ))}
           </View>
         ) : (
@@ -427,6 +423,71 @@ export default function SimulationScreen() {
           </View>
         )}
       </ScrollView>
+
+      {/* Sort Dropdown Menu Modal */}
+      <Modal
+        visible={isSortMenuOpen}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={() => setIsSortMenuOpen(false)}
+      >
+        <Pressable
+          className="flex-1 bg-black/50"
+          onPress={() => setIsSortMenuOpen(false)}
+        >
+          <Pressable
+            onPress={(e) => e.stopPropagation()}
+            className="self-end mr-4 w-60 rounded-2xl bg-[#0f172a] border border-[#3b82f6]/50 p-2 shadow-xl"
+            style={{ marginTop: Math.max(insets.top, 14) + 56 }}
+          >
+            <View className="px-3 py-2 border-b border-[#1e293b] mb-1">
+              <Text className="text-[11px] font-bold text-[#60a5fa] uppercase tracking-wider">
+                Urutkan Produk
+              </Text>
+            </View>
+
+            {[
+              { id: 'default' as const, label: 'Default (Urutan Awal)', icon: 'sort' as const },
+              { id: 'price-asc' as const, label: 'Harga: Terendah → Tinggi', icon: 'arrow-upward' as const },
+              { id: 'price-desc' as const, label: 'Harga: Tertinggi → Rendah', icon: 'arrow-downward' as const },
+              { id: 'rating' as const, label: 'Rating Tertinggi', icon: 'star' as const },
+            ].map((opt) => {
+              const isSelected = sortOption === opt.id;
+              return (
+                <TouchableOpacity
+                  key={opt.id}
+                  onPress={() => {
+                    setSortOption(opt.id);
+                    setIsSortMenuOpen(false);
+                  }}
+                  activeOpacity={0.8}
+                  className={`px-3 py-2.5 rounded-xl flex-row items-center justify-between mb-0.5 ${
+                    isSelected ? 'bg-[#2563eb]/20 border border-[#3b82f6]/40' : ''
+                  }`}
+                >
+                  <View className="flex-row items-center gap-2.5 flex-1 pr-2">
+                    <MaterialIcons
+                      name={opt.icon}
+                      size={16}
+                      color={isSelected ? '#60a5fa' : '#94a3b8'}
+                    />
+                    <Text
+                      className={`text-[12px] ${
+                        isSelected ? 'text-white font-bold' : 'text-[#cbd5e1] font-medium'
+                      }`}
+                    >
+                      {opt.label}
+                    </Text>
+                  </View>
+                  {isSelected && (
+                    <MaterialIcons name="check" size={16} color="#60a5fa" />
+                  )}
+                </TouchableOpacity>
+              );
+            })}
+          </Pressable>
+        </Pressable>
+      </Modal>
     </View>
   );
 }

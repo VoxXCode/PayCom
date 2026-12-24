@@ -59,8 +59,12 @@ module.exports = {
         "space-sm": "0.5rem"
       },
       fontFamily: {
-        sans: ["Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "sans-serif"],
-        body: ["Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "sans-serif"],
+        sans: ["Poppins", "Poppins-Regular", "-apple-system", "BlinkMacSystemFont", "sans-serif"],
+        body: ["Poppins", "Poppins-Regular", "-apple-system", "BlinkMacSystemFont", "sans-serif"],
+        medium: ["Poppins-Medium"],
+        semibold: ["Poppins-SemiBold"],
+        bold: ["Poppins-Bold"],
+        extrabold: ["Poppins-ExtraBold"],
       }
     }
   }

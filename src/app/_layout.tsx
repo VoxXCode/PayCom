@@ -1,16 +1,31 @@
 import '../global.css';
 import { useEffect } from 'react';
 import { ActivityIndicator, Text, TextInput, View } from 'react-native';
-import { DarkTheme, DefaultTheme, ThemeProvider, Stack, useRouter, useSegments } from 'expo-router';
+import { DefaultTheme, ThemeProvider, Stack, useRouter, useSegments } from 'expo-router';
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
-import { useColorScheme } from 'react-native';
+import * as SystemUI from 'expo-system-ui';
+import { StatusBar } from 'expo-status-bar';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
+import PayComLogo from '@/components/PayComLogo';
 import { AuthProvider, useAuth } from '../context/AuthContext';
 import { BuildProvider } from '../context/BuildContext';
 
 SplashScreen.preventAutoHideAsync();
+
+const PayComLightTheme = {
+  ...DefaultTheme,
+  colors: {
+    ...DefaultTheme.colors,
+    primary: '#FE6900',
+    background: '#FFFFFF',
+    card: '#FFFFFF',
+    text: '#1A1A1A',
+    border: '#EAEAEA',
+    notification: '#FE6900',
+  },
+};
 
 function RootLayoutNav() {
   const { session, isLoading } = useAuth();
@@ -31,9 +46,10 @@ function RootLayoutNav() {
 
   if (isLoading) {
     return (
-      <View className="flex-1 bg-surface items-center justify-center gap-3">
-        <ActivityIndicator size="large" color="#4cd7f6" />
-        <Text className="text-[12px] text-on-surface-variant font-medium">
+      <View className="flex-1 bg-white items-center justify-center gap-4">
+        <PayComLogo variant="orange" size="lg" />
+        <ActivityIndicator size="small" color="#FE6900" />
+        <Text className="text-[13px] text-[#6A6A6A] font-medium">
           Memulihkan sesi akun PayCom...
         </Text>
       </View>
@@ -44,7 +60,7 @@ function RootLayoutNav() {
     <Stack
       screenOptions={{
         headerShown: false,
-        contentStyle: { backgroundColor: '#131318' },
+        contentStyle: { backgroundColor: '#FFFFFF' },
       }}
     >
       <Stack.Screen
@@ -71,6 +87,13 @@ function RootLayoutNav() {
         }}
       />
       <Stack.Screen
+        name="recommendations"
+        options={{
+          title: 'Rekomendasi Rakitan PC',
+          headerShown: false,
+        }}
+      />
+      <Stack.Screen
         name="login"
         options={{
           title: 'Masuk Akun PayCom',
@@ -89,26 +112,28 @@ function RootLayoutNav() {
 }
 
 export default function RootLayout() {
-  const colorScheme = useColorScheme();
   const [fontsLoaded, fontError] = useFonts({
-    Poppins: require('../../assets/fonts/Poppins-Regular.ttf'),
-    'Poppins-Regular': require('../../assets/fonts/Poppins-Regular.ttf'),
-    'Poppins-Medium': require('../../assets/fonts/Poppins-Medium.ttf'),
-    'Poppins-SemiBold': require('../../assets/fonts/Poppins-SemiBold.ttf'),
-    'Poppins-Bold': require('../../assets/fonts/Poppins-Bold.ttf'),
-    'Poppins-ExtraBold': require('../../assets/fonts/Poppins-ExtraBold.ttf'),
+    Inter: require('../../assets/fonts/Inter-Regular.ttf'),
+    'Inter-Regular': require('../../assets/fonts/Inter-Regular.ttf'),
+    'Inter-Medium': require('../../assets/fonts/Inter-Medium.ttf'),
+    'Inter-SemiBold': require('../../assets/fonts/Inter-SemiBold.ttf'),
+    'Inter-Bold': require('../../assets/fonts/Inter-Bold.ttf'),
   });
+
+  useEffect(() => {
+    void SystemUI.setBackgroundColorAsync('#FFFFFF');
+  }, []);
 
   useEffect(() => {
     if (fontsLoaded || fontError) {
       if (fontsLoaded) {
         const textAny = Text as any;
         textAny.defaultProps = textAny.defaultProps || {};
-        textAny.defaultProps.style = [{ fontFamily: 'Poppins-Regular' }, textAny.defaultProps.style];
+        textAny.defaultProps.style = [{ fontFamily: 'Inter-Regular' }, textAny.defaultProps.style];
 
         const inputAny = TextInput as any;
         inputAny.defaultProps = inputAny.defaultProps || {};
-        inputAny.defaultProps.style = [{ fontFamily: 'Poppins-Regular' }, inputAny.defaultProps.style];
+        inputAny.defaultProps.style = [{ fontFamily: 'Inter-Regular' }, inputAny.defaultProps.style];
       }
       void SplashScreen.hideAsync();
     }
@@ -119,7 +144,8 @@ export default function RootLayout() {
   }
 
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+    <ThemeProvider value={PayComLightTheme}>
+      <StatusBar style="dark" />
       <AuthProvider>
         <BuildProvider>
           <AnimatedSplashOverlay />

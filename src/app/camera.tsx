@@ -87,59 +87,110 @@ export default function CameraScreen() {
     }
   };
 
-  // 1. Permission masih dimuat
+  // 1. Permission loading
   if (!permission) {
     return (
-      <View className="flex-1 bg-[#0b0f19] items-center justify-center px-6">
-        <StatusBar style="light" />
-        <ActivityIndicator size="large" color="#38bdf8" />
-        <Text className="text-[13px] text-[#94a3b8] mt-3">
+      <View className="flex-1 bg-white items-center justify-center px-6">
+        <StatusBar style="dark" />
+        <ActivityIndicator size="large" color="#FE6900" />
+        <Text className="text-[13px] text-[#6A6A6A] mt-3 font-medium">
           Memeriksa izin kamera...
         </Text>
       </View>
     );
   }
 
-  // 2. Permission belum diberikan
+  // 2. Permission not granted
   if (!permission.granted) {
     return (
       <View
-        className="flex-1 bg-[#0b0f19] px-6 justify-center items-center"
+        className="flex-1 bg-white px-6 justify-center items-center"
         style={{ paddingTop: insets.top, paddingBottom: insets.bottom }}
       >
-        <StatusBar style="light" />
-        <View className="w-full max-w-[360px] p-6 rounded-3xl bg-[#151c2c] border border-[#222f46] items-center gap-4">
-          <View className="w-16 h-16 rounded-2xl bg-blue-600/20 border border-blue-500/30 items-center justify-center">
-            <MaterialIcons name="photo-camera" size={32} color="#38bdf8" />
+        <StatusBar style="dark" />
+        <View className="w-full max-w-[360px] p-6 rounded-[28px] bg-[#F5F5F5] items-center gap-4">
+          <View className="w-16 h-16 rounded-2xl bg-[#FFF3EB] items-center justify-center">
+            <MaterialIcons name="photo-camera" size={32} color="#FE6900" />
           </View>
 
           <View className="items-center gap-1.5">
-            <Text className="text-[18px] font-extrabold text-white text-center">
+            <Text className="text-[19px] font-bold text-[#1A1A1A] text-center">
               Izin Kamera Diperlukan
             </Text>
-            <Text className="text-[12px] text-[#94a3b8] text-center leading-relaxed">
-              PayCom membutuhkan akses kamera untuk memotret setup PC atau bukti
-              transaksi secara langsung.
+            <Text className="text-[13px] text-[#6A6A6A] text-center leading-relaxed">
+              PayCom membutuhkan akses kamera untuk memotret setup PC atau bukti transaksi secara langsung.
             </Text>
           </View>
 
-          <View className="w-full gap-2.5 pt-1">
+          <View className="w-full gap-2.5 pt-2">
             <TouchableOpacity
               onPress={requestPermission}
-              className="w-full py-3.5 rounded-full bg-[#2563eb] items-center justify-center flex-row gap-2 shadow-lg shadow-blue-600/30"
+              activeOpacity={0.85}
+              className="w-full h-[52px] rounded-full bg-[#FE6900] items-center justify-center flex-row gap-2"
             >
-              <MaterialIcons name="check-circle" size={18} color="#ffffff" />
-              <Text className="text-[13px] font-bold text-white">
-                Izinkan Kamera
-              </Text>
+              <MaterialIcons name="check-circle" size={18} color="#FFFFFF" />
+              <Text className="text-[14px] font-bold text-white">Izinkan Kamera</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
               onPress={handleClose}
-              className="w-full py-3 rounded-full bg-[#1e293b] items-center justify-center"
+              className="w-full h-[48px] rounded-full bg-white border border-[#E5E5E5] items-center justify-center"
             >
-              <Text className="text-[13px] font-bold text-[#94a3b8]">
-                Kembali
+              <Text className="text-[14px] font-semibold text-[#1A1A1A]">Kembali</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </View>
+    );
+  }
+
+  // 3. Preview captured photo
+  if (capturedUri) {
+    return (
+      <View
+        className="flex-1 bg-white"
+        style={{ paddingTop: Math.max(insets.top, 14), paddingBottom: Math.max(insets.bottom, 16) }}
+      >
+        <StatusBar style="dark" />
+        <View className="w-full max-w-[460px] self-center flex-1">
+          <View className="h-14 px-5 flex-row items-center justify-between">
+            <TouchableOpacity
+              onPress={() => setCapturedUri(null)}
+              className="h-11 px-3.5 rounded-full bg-[#F5F5F5] items-center justify-center flex-row gap-1.5"
+            >
+              <MaterialIcons name="refresh" size={18} color="#1A1A1A" />
+              <Text className="text-[13px] font-semibold text-[#1A1A1A]">Ulangi</Text>
+            </TouchableOpacity>
+
+            <Text className="text-[17px] font-semibold text-[#1A1A1A]">Hasil Foto</Text>
+
+            <View className="w-20" />
+          </View>
+
+          <View className="flex-1 px-5 pt-2">
+            <View className="flex-1 rounded-[24px] overflow-hidden bg-[#F2F2F2]">
+              <Image
+                source={{ uri: capturedUri }}
+                className="w-full h-full"
+                style={{ resizeMode: 'cover' }}
+              />
+            </View>
+
+            <View className="mt-3 p-3.5 rounded-2xl bg-[#F5F5F5]">
+              <Text className="text-[10px] text-[#6A6A6A] uppercase font-semibold">File URI</Text>
+              <Text className="text-[11px] text-[#1A1A1A] mt-0.5" numberOfLines={2}>
+                {capturedUri}
+              </Text>
+            </View>
+
+            <TouchableOpacity
+              onPress={handleUsePhoto}
+              activeOpacity={0.88}
+              className="mt-4 w-full h-[54px] rounded-full bg-[#FE6900] items-center justify-center flex-row gap-2"
+            >
+              <MaterialIcons name="check" size={19} color="#FFFFFF" />
+              <Text className="text-[14px] font-bold text-white">
+                {target === 'invoice' ? 'Lampirkan ke Invoice' : 'Gunakan Foto Ini'}
               </Text>
             </TouchableOpacity>
           </View>
@@ -148,63 +199,9 @@ export default function CameraScreen() {
     );
   }
 
-  // 3. Preview foto hasil tangkapan
-  if (capturedUri) {
-    return (
-      <View
-        className="flex-1 bg-[#0b0f19]"
-        style={{ paddingTop: insets.top, paddingBottom: insets.bottom }}
-      >
-        <StatusBar style="light" />
-        <View className="h-14 px-4 flex-row items-center justify-between border-b border-[#1e293b]">
-          <TouchableOpacity
-            onPress={() => setCapturedUri(null)}
-            className="h-8 px-3 rounded-xl bg-[#151c2c] border border-[#222f46] items-center justify-center flex-row gap-1"
-          >
-            <MaterialIcons name="refresh" size={16} color="#38bdf8" />
-            <Text className="text-[12px] font-bold text-white">Foto Ulang</Text>
-          </TouchableOpacity>
-          <Text className="text-[15px] font-extrabold text-white">
-            Hasil Foto
-          </Text>
-          <View className="w-20" />
-        </View>
-
-        <View className="flex-1 p-4">
-          <View className="flex-1 rounded-3xl overflow-hidden border border-[#222f46] bg-[#151c2c]">
-            <Image
-              source={{ uri: capturedUri }}
-              className="w-full h-full"
-              style={{ resizeMode: 'cover' }}
-            />
-          </View>
-
-          <View className="mt-3 p-3 rounded-2xl bg-[#151c2c] border border-[#222f46]">
-            <Text className="text-[10px] text-[#64748b] uppercase font-bold">
-              File URI
-            </Text>
-            <Text className="text-[11px] text-[#94a3b8] mt-0.5" numberOfLines={2}>
-              {capturedUri}
-            </Text>
-          </View>
-
-          <TouchableOpacity
-            onPress={handleUsePhoto}
-            className="mt-4 w-full py-3.5 rounded-full bg-[#2563eb] items-center justify-center flex-row gap-2 shadow-lg shadow-blue-600/30"
-          >
-            <MaterialIcons name="check" size={18} color="#ffffff" />
-            <Text className="text-[14px] font-bold text-white">
-              {target === 'invoice' ? 'Lampirkan ke Invoice' : 'Gunakan Foto Ini'}
-            </Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-    );
-  }
-
-  // 4. Main CameraView (tanpa children langsung, overlay sebagai sibling absolute)
+  // 4. Main CameraView (sibling absolute overlay, zero children warning)
   return (
-    <View style={{ flex: 1, backgroundColor: '#0b0f19' }}>
+    <View style={{ flex: 1, backgroundColor: '#111111' }}>
       <StatusBar style="light" />
       <CameraView
         ref={cameraRef}
@@ -218,25 +215,25 @@ export default function CameraScreen() {
       >
         {/* Top Overlay Header */}
         <View
-          className="px-4 flex-row items-center justify-between"
+          className="px-5 flex-row items-center justify-between"
           style={{ paddingTop: Math.max(insets.top, 16) }}
         >
           <TouchableOpacity
             onPress={handleClose}
-            className="h-10 px-3.5 rounded-full bg-black/60 border border-white/15 flex-row items-center gap-1.5"
+            className="h-11 px-4 rounded-full bg-[#1A1A1A]/80 flex-row items-center gap-1.5"
           >
-            <MaterialIcons name="arrow-back" size={18} color="#ffffff" />
-            <Text className="text-[12px] font-bold text-white">Kembali</Text>
+            <MaterialIcons name="chevron-left" size={22} color="#FFFFFF" />
+            <Text className="text-[13px] font-semibold text-white">Kembali</Text>
           </TouchableOpacity>
 
-          <View className="px-3 py-1.5 rounded-full bg-black/60 border border-white/15">
-            <Text className="text-[11px] font-bold text-[#38bdf8] uppercase">
+          <View className="h-10 px-4 rounded-full bg-[#1A1A1A]/80 items-center justify-center">
+            <Text className="text-[12px] font-semibold text-[#FE6900]">
               {facing === 'back' ? 'Kamera Belakang' : 'Kamera Depan'}
             </Text>
           </View>
         </View>
 
-        {/* Bottom Controls */}
+        {/* Bottom Shutter Controls */}
         <View
           className="px-6 flex-row items-center justify-around"
           style={{ paddingBottom: Math.max(insets.bottom, 24) + 12 }}
@@ -246,20 +243,22 @@ export default function CameraScreen() {
           <TouchableOpacity
             onPress={handleTakePicture}
             disabled={isCapturing}
-            className="w-20 h-20 rounded-full bg-white/20 border-4 border-white items-center justify-center"
+            accessibilityLabel="Ambil Foto"
+            className="w-20 h-20 rounded-full bg-white/25 border-4 border-white items-center justify-center"
           >
             {isCapturing ? (
-              <ActivityIndicator size="small" color="#38bdf8" />
+              <ActivityIndicator size="small" color="#FE6900" />
             ) : (
-              <View className="w-14 h-14 rounded-full bg-[#2563eb]" />
+              <View className="w-14 h-14 rounded-full bg-[#FE6900]" />
             )}
           </TouchableOpacity>
 
           <TouchableOpacity
             onPress={toggleCameraFacing}
-            className="w-12 h-12 rounded-full bg-black/60 border border-white/20 items-center justify-center"
+            accessibilityLabel="Balik Kamera"
+            className="w-12 h-12 rounded-full bg-[#1A1A1A]/80 items-center justify-center"
           >
-            <MaterialIcons name="flip-camera-ios" size={24} color="#ffffff" />
+            <MaterialIcons name="flip-camera-ios" size={24} color="#FFFFFF" />
           </TouchableOpacity>
         </View>
       </View>

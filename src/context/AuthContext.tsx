@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Session, User } from '@supabase/supabase-js';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 
@@ -35,7 +35,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     };
 
-    initSession();
+    void initSession();
 
     const { data: authListener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       if (isMounted) {
@@ -50,11 +50,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  const signOut = async () => {
+  const signOut = useCallback(async () => {
+    let timerId: ReturnType<typeof setTimeout> | null = null;
     try {
-      const timeoutPromise = new Promise<{ error: Error }>((resolve) =>
-        setTimeout(() => resolve({ error: new Error('Sign out timeout') }), 3000)
-      );
+      const timeoutPromise = new Promise<{ error: Error }>((resolve) => {
+        timerId = setTimeout(() => resolve({ error: new Error('Sign out timeout') }), 3000);
+      });
       const result = await Promise.race([supabase.auth.signOut(), timeoutPromise]);
       if (result?.error) {
         await supabase.auth.signOut({ scope: 'local' });
@@ -62,24 +63,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch {
       try {
         await supabase.auth.signOut({ scope: 'local' });
-      } catch {}
+      } catch {
+        // Abaikan error lokal
+      }
     } finally {
+      if (timerId) clearTimeout(timerId);
       setSession(null);
     }
-  };
+  }, []);
 
-  return (
-    <AuthContext.Provider
-      value={{
-        session,
-        user: session?.user ?? null,
-        isLoading,
-        signOut,
-      }}
-    >
-      {children}
-    </AuthContext.Provider>
+  const value = useMemo<AuthContextType>(
+    () => ({
+      session,
+      user: session?.user ?? null,
+      isLoading,
+      signOut,
+    }),
+    [session, isLoading, signOut]
   );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {

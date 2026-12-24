@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import { Platform } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
@@ -154,7 +154,20 @@ export const DEFAULT_SLOTS: BuildSlot[] = [
 ];
 
 export function formatRupiah(price: number): string {
-  return 'Rp ' + price.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  return 'Rp ' + price.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
+export function formatCompactRupiah(price: number): string {
+  if (price <= 0) return 'Rp 0';
+  if (price >= 1_000_000) {
+    const jt = price / 1_000_000;
+    const formatted = jt >= 10 ? jt.toFixed(1) : jt.toFixed(2);
+    return `Rp ${formatted.replace('.', ',').replace(/,0+$/, '')} jt`;
+  }
+  if (price >= 1_000) {
+    return `Rp ${Math.round(price / 1_000)} rb`;
+  }
+  return formatRupiah(price);
 }
 
 type BuildContextType = {
@@ -175,12 +188,15 @@ type BuildContextType = {
   setPaymentProofPhoto: (uri: string | null) => void;
   setupPhoto: string | null;
   setSetupPhoto: (uri: string | null) => void;
+  benchmarkTrigger: number;
+  requestBenchmark: () => void;
   setSlotItem: (slotId: string, item: CatalogItem) => void;
   removeSlotItem: (slotId: string) => void;
   quickFill: () => void;
   resetSlots: () => void;
   loadSlots: (savedSlots: BuildSlot[]) => void;
   formatRupiah: (price: number) => string;
+  formatCompactRupiah: (price: number) => string;
 };
 
 const BuildContext = createContext<BuildContextType | null>(null);
@@ -191,119 +207,151 @@ export function BuildProvider({ children }: { children: React.ReactNode }) {
   const [hapticsEnabled, setHapticsEnabled] = useState<boolean>(true);
   const [paymentProofPhoto, setPaymentProofPhoto] = useState<string | null>(null);
   const [setupPhoto, setSetupPhoto] = useState<string | null>(null);
-  const [totalWattage, setTotalWattage] = useState<number>(0);
-  const [capacityPercent, setCapacityPercent] = useState<number>(0);
-  const [bottleneckText, setBottleneckText] = useState<string>('Belum Aktif');
+  const [benchmarkTrigger, setBenchmarkTrigger] = useState<number>(0);
 
-  const filledSlots = slots.filter(s => s.selectedItem !== null);
-  const filledCount = filledSlots.length;
-  const totalPrice = slots.reduce((sum, s) => sum + (s.selectedItem?.price || 0), 0);
+  // Derived build metrics computed synchronously via useMemo (avoids redundant double-renders)
+  const { filledSlots, filledCount, totalPrice, totalWattage, capacityPercent, bottleneckText } =
+    useMemo(() => {
+      const nextFilled = slots.filter((s) => s.selectedItem !== null);
+      const nextCount = nextFilled.length;
+      const nextPrice = slots.reduce((sum, s) => sum + (s.selectedItem?.price || 0), 0);
+      const nextWattage =
+        slots.reduce((sum, s) => sum + (s.selectedItem?.wattage || 0), 0) +
+        (nextCount > 0 ? 50 : 0);
+      const nextCapacity = Math.min(Math.round((nextWattage / 750) * 100), 100);
 
-  useEffect(() => {
-    const computedWattage = slots.reduce((sum, s) => sum + (s.selectedItem?.wattage || 0), 0) + (filledSlots.length > 0 ? 50 : 0);
-    const computedCapacity = Math.min(Math.round((computedWattage / 750) * 100), 100);
+      const hasCpu = slots.some((s) => s.category === 'CPU' && s.selectedItem !== null);
+      const hasGpu = slots.some((s) => s.category === 'GPU' && s.selectedItem !== null);
+      const nextBottleneck =
+        hasCpu && hasGpu
+          ? '1.2% (Optimal)'
+          : nextCount > 0
+            ? 'Menunggu CPU & GPU'
+            : 'Belum Aktif';
 
-    const hasCpu = slots.some(s => s.category === 'CPU' && s.selectedItem !== null);
-    const hasGpu = slots.some(s => s.category === 'GPU' && s.selectedItem !== null);
-    const computedBottleneck = (hasCpu && hasGpu)
-      ? '1.2% (Optimal)'
-      : filledSlots.length > 0
-        ? 'Menunggu CPU & GPU'
-        : 'Belum Aktif';
+      return {
+        filledSlots: nextFilled,
+        filledCount: nextCount,
+        totalPrice: nextPrice,
+        totalWattage: nextWattage,
+        capacityPercent: nextCapacity,
+        bottleneckText: nextBottleneck,
+      };
+    }, [slots]);
 
-    setTotalWattage(computedWattage);
-    setCapacityPercent(computedCapacity);
-    setBottleneckText(computedBottleneck);
-  }, [slots]);
+  const triggerHaptic = useCallback(
+    async (type: 'light' | 'medium' | 'success' | 'warning' = 'light') => {
+      if (!hapticsEnabled || Platform.OS === 'web') return;
+      try {
+        if (type === 'success') {
+          await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        } else if (type === 'warning') {
+          await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+        } else if (type === 'medium') {
+          await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+        } else {
+          await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        }
+      } catch {
+        // Abaikan jika perangkat tidak mendukung haptic
+      }
+    },
+    [hapticsEnabled]
+  );
 
-  useEffect(() => {
-    console.log('[BuildContext] Sistem Rakitan PayCom terinisialisasi.');
+  const setSlotItem = useCallback(
+    (slotId: string, item: CatalogItem) => {
+      void triggerHaptic('light');
+      setSlots((prev) =>
+        prev.map((slot) => (slot.id === slotId ? { ...slot, selectedItem: item } : slot))
+      );
+    },
+    [triggerHaptic]
+  );
+
+  const removeSlotItem = useCallback((slotId: string) => {
+    setSlots((prev) =>
+      prev.map((slot) => (slot.id === slotId ? { ...slot, selectedItem: null } : slot))
+    );
   }, []);
 
-  const triggerHaptic = async (type: 'light' | 'medium' | 'success' | 'warning' = 'light') => {
-    if (!hapticsEnabled || Platform.OS === 'web') return;
-    try {
-      if (type === 'success') {
-        await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      } else if (type === 'warning') {
-        await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-      } else if (type === 'medium') {
-        await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-      } else {
-        await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      }
-    } catch {
-      // Abaikan jika perangkat tidak mendukung haptic
-    }
-  };
-
-  const setSlotItem = (slotId: string, item: CatalogItem) => {
-    void triggerHaptic('light');
-    setSlots(prev => prev.map(slot => {
-      if (slot.id === slotId) {
-        return { ...slot, selectedItem: item };
-      }
-      return slot;
-    }));
-  };
-
-  const removeSlotItem = (slotId: string) => {
-    setSlots(prev => prev.map(slot => {
-      if (slot.id === slotId) {
-        return { ...slot, selectedItem: null };
-      }
-      return slot;
-    }));
-  };
-
-  const quickFill = () => {
+  const quickFill = useCallback(() => {
     void triggerHaptic('success');
-    setSlots(prev => prev.map(slot => ({
-      ...slot,
-      selectedItem: CATALOG[slot.category]?.[0] || null
-    })));
-  };
+    setSlots((prev) =>
+      prev.map((slot) => ({
+        ...slot,
+        selectedItem: CATALOG[slot.category]?.[0] || null,
+      }))
+    );
+  }, [triggerHaptic]);
 
-  const resetSlots = () => {
+  const resetSlots = useCallback(() => {
     void triggerHaptic('warning');
     setSlots(DEFAULT_SLOTS);
-  };
+  }, [triggerHaptic]);
 
-  const loadSlots = (savedSlots: BuildSlot[]) => {
+  const loadSlots = useCallback((savedSlots: BuildSlot[]) => {
     setSlots(savedSlots);
-  };
+  }, []);
 
-  return (
-    <BuildContext.Provider
-      value={{
-        slots,
-        CATALOG,
-        filledSlots,
-        filledCount,
-        totalPrice,
-        totalWattage,
-        capacityPercent,
-        bottleneckText,
-        voucherApplied,
-        setVoucherApplied,
-        hapticsEnabled,
-        setHapticsEnabled,
-        triggerHaptic,
-        paymentProofPhoto,
-        setPaymentProofPhoto,
-        setupPhoto,
-        setSetupPhoto,
-        setSlotItem,
-        removeSlotItem,
-        quickFill,
-        resetSlots,
-        loadSlots,
-        formatRupiah
-      }}
-    >
-      {children}
-    </BuildContext.Provider>
+  const requestBenchmark = useCallback(() => {
+    void triggerHaptic('medium');
+    setBenchmarkTrigger((prev) => prev + 1);
+  }, [triggerHaptic]);
+
+  const value = useMemo<BuildContextType>(
+    () => ({
+      slots,
+      CATALOG,
+      filledSlots,
+      filledCount,
+      totalPrice,
+      totalWattage,
+      capacityPercent,
+      bottleneckText,
+      voucherApplied,
+      setVoucherApplied,
+      hapticsEnabled,
+      setHapticsEnabled,
+      triggerHaptic,
+      paymentProofPhoto,
+      setPaymentProofPhoto,
+      setupPhoto,
+      setSetupPhoto,
+      benchmarkTrigger,
+      requestBenchmark,
+      setSlotItem,
+      removeSlotItem,
+      quickFill,
+      resetSlots,
+      loadSlots,
+      formatRupiah,
+      formatCompactRupiah,
+    }),
+    [
+      slots,
+      filledSlots,
+      filledCount,
+      totalPrice,
+      totalWattage,
+      capacityPercent,
+      bottleneckText,
+      voucherApplied,
+      hapticsEnabled,
+      triggerHaptic,
+      paymentProofPhoto,
+      setupPhoto,
+      benchmarkTrigger,
+      requestBenchmark,
+      setSlotItem,
+      removeSlotItem,
+      quickFill,
+      resetSlots,
+      loadSlots,
+    ]
   );
+
+  return <BuildContext.Provider value={value}>{children}</BuildContext.Provider>;
 }
 
 export function useBuild() {

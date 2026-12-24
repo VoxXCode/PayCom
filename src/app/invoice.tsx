@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, Image, Alert } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
@@ -7,6 +7,7 @@ import { StatusBar } from 'expo-status-bar';
 import * as DocumentPicker from 'expo-document-picker';
 import * as Clipboard from 'expo-clipboard';
 import { useBuild } from '../context/BuildContext';
+import PayComLogo from '../components/PayComLogo';
 
 export default function InvoiceScreen() {
   const insets = useSafeAreaInsets();
@@ -18,18 +19,33 @@ export default function InvoiceScreen() {
     totalPrice,
     totalWattage,
     voucherApplied,
+    paymentProofPhoto,
+    setPaymentProofPhoto,
     triggerHaptic,
-    formatRupiah
+    formatRupiah,
   } = useBuild();
 
   const [document, setDocument] = useState<DocumentPicker.DocumentPickerAsset | null>(null);
   const [invoiceCopied, setInvoiceCopied] = useState<boolean>(false);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const shippingFee = filledCount > 0 ? 150000 : 0;
-  const discount = (voucherApplied && filledCount > 0 && totalPrice > 500000) ? 500000 : 0;
-  const grandTotal = Math.max(0, totalPrice + shippingFee - discount);
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
-  const pickDocument = async () => {
+  const { shippingFee, discount, grandTotal } = useMemo(() => {
+    const fee = filledCount > 0 ? 150000 : 0;
+    const disc = voucherApplied && filledCount > 0 && totalPrice > 500000 ? 500000 : 0;
+    return {
+      shippingFee: fee,
+      discount: disc,
+      grandTotal: Math.max(0, totalPrice + fee - disc),
+    };
+  }, [filledCount, totalPrice, voucherApplied]);
+
+  const pickDocument = useCallback(async () => {
     try {
       const result = await DocumentPicker.getDocumentAsync({
         type: ['application/pdf', 'image/*'],
@@ -47,9 +63,9 @@ export default function InvoiceScreen() {
         error?.message || 'Tidak dapat membuka pemilih dokumen.'
       );
     }
-  };
+  }, [triggerHaptic]);
 
-  const handleCopyInvoice = async () => {
+  const handleCopyInvoice = useCallback(async () => {
     const itemsText = filledSlots
       .map((s) => `- ${s.name}: ${s.selectedItem!.name} (${formatRupiah(s.selectedItem!.price)})`)
       .join('\n');
@@ -65,8 +81,9 @@ export default function InvoiceScreen() {
     await Clipboard.setStringAsync(summary);
     await triggerHaptic('success');
     setInvoiceCopied(true);
-    setTimeout(() => setInvoiceCopied(false), 2000);
-  };
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = setTimeout(() => setInvoiceCopied(false), 2000);
+  }, [filledCount, filledSlots, formatRupiah, grandTotal, totalWattage, triggerHaptic]);
 
   const formatFileSize = (bytes?: number) => {
     if (bytes === undefined || bytes === null) return 'Tidak diketahui';
@@ -84,204 +101,270 @@ export default function InvoiceScreen() {
   };
 
   return (
-    <View className="flex-1 bg-[#0b132b] relative" style={{ paddingTop: insets.top }}>
-      <StatusBar style="light" />
+    <View className="flex-1 bg-white" style={{ paddingTop: Math.max(insets.top, 14) }}>
+      <StatusBar style="dark" />
 
-      {/* Header */}
-      <View className="h-14 px-4 flex-row items-center justify-between bg-[#0f172a] border-b border-[#1e293b]">
-        <View className="flex-row items-center gap-2">
-          <TouchableOpacity
-            onPress={handleClose}
-            className="h-8 px-2.5 rounded-xl bg-[#131d3b] border border-[#3b82f6]/40 items-center justify-center flex-row gap-1"
-          >
-            <MaterialIcons name="arrow-back" size={16} color="#94a3b8" />
-            <Text className="text-[12px] font-bold text-white">Kembali</Text>
-          </TouchableOpacity>
-          <Text className="text-[15px] font-extrabold text-white ml-1">Invoice #PC-8891</Text>
-        </View>
-        <View className="px-2.5 py-0.5 rounded-full bg-[#2563eb]/20 border border-[#3b82f6]/40">
-          <Text className="text-[10px] font-bold text-[#60a5fa] uppercase">Resmi</Text>
+      {/* Clean Light Header */}
+      <View className="w-full max-w-[460px] self-center h-14 px-5 flex-row items-center justify-between">
+        <TouchableOpacity
+          onPress={handleClose}
+          accessibilityLabel="Kembali"
+          className="w-11 h-11 rounded-full bg-[#F5F5F5] items-center justify-center"
+        >
+          <MaterialIcons name="chevron-left" size={26} color="#1A1A1A" />
+        </TouchableOpacity>
+
+        <Text className="text-[17px] font-semibold text-[#1A1A1A]">Invoice #PC-8891</Text>
+
+        <View className="px-3 py-1 rounded-full bg-[#FFF3EB]">
+          <Text className="text-[11px] font-semibold text-[#FE6900]">Resmi</Text>
         </View>
       </View>
 
       <ScrollView
-        className="flex-1 px-4 py-4"
-        contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 20) + 24 }}
+        className="flex-1 px-5 pt-2"
+        contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 24) + 24 }}
         showsVerticalScrollIndicator={false}
       >
-        {/* Receipt Card */}
-        <View className="p-4 rounded-2xl bg-[#131d3b] border border-[#3b82f6]/50 gap-3 shadow-sm">
-          <View className="flex-row items-center justify-between pb-3 border-b border-[#1e293b]">
-            <View>
-              <Text className="text-[18px] font-extrabold text-white">
-                PAY<Text className="text-[#60a5fa]">COM</Text> Studio
+        <View className="w-full max-w-[460px] self-center gap-4">
+          {/* Receipt Header Card */}
+          <View className="p-4 rounded-[20px] bg-[#F5F5F5] gap-3">
+            <View className="flex-row items-center justify-between pb-3 border-b border-[#E5E5E5]">
+              <View>
+                <PayComLogo variant="orange" size="sm" />
+                <Text className="text-[11px] text-[#6A6A6A] mt-1">
+                  Laboratorium Perakitan PC Resmi
+                </Text>
+              </View>
+              <View className="items-end">
+                <Text className="text-[10px] text-[#6A6A6A]">Tanggal</Text>
+                <Text className="text-[12px] font-semibold text-[#1A1A1A]">20 Oktober 2026</Text>
+              </View>
+            </View>
+
+            <View className="flex-row justify-between">
+              <View>
+                <Text className="text-[10px] text-[#6A6A6A]">Penerima</Text>
+                <Text className="text-[13px] font-semibold text-[#1A1A1A]">Builder PayCom</Text>
+                <Text className="text-[11px] text-[#6A6A6A]">Malang, Jawa Timur</Text>
+              </View>
+              <View className="items-end">
+                <Text className="text-[10px] text-[#6A6A6A]">Estimasi Daya</Text>
+                <Text className="text-[13px] font-bold text-[#FE6900]">{totalWattage} Watt</Text>
+                <Text className="text-[11px] text-[#6A6A6A]">{filledCount} Komponen</Text>
+              </View>
+            </View>
+          </View>
+
+          {/* Components Breakdown */}
+          <View className="rounded-[20px] bg-white border border-[#ECECEC] p-4 gap-3">
+            <Text className="text-[15px] font-semibold text-[#1A1A1A] pb-2 border-b border-[#F0F0F0]">
+              Daftar Komponen ({filledCount} Item)
+            </Text>
+
+            {filledCount === 0 ? (
+              <Text className="text-[12px] text-[#6A6A6A] py-2">
+                Belum ada komponen yang dipilih.
               </Text>
-              <Text className="text-[11px] text-[#cbd5e1] mt-0.5">Laboratorium Perakitan PC Resmi</Text>
-            </View>
-            <View className="items-end">
-              <Text className="text-[10px] text-[#94a3b8]">Tanggal:</Text>
-              <Text className="text-[12px] font-bold text-white">20 Oktober 2026</Text>
+            ) : (
+              filledSlots.map((slot) => {
+                const item = slot.selectedItem!;
+                return (
+                  <View
+                    key={slot.id}
+                    className="flex-row items-center gap-3 py-2 border-b border-[#F5F5F5]"
+                  >
+                    <Image
+                      source={{ uri: item.image }}
+                      className="w-11 h-11 rounded-xl bg-[#F5F5F5] shrink-0"
+                      style={{ resizeMode: 'cover' }}
+                    />
+                    <View className="flex-1">
+                      <Text className="text-[10px] text-[#FE6900] font-semibold uppercase">
+                        {slot.name} ({slot.category})
+                      </Text>
+                      <Text className="text-[13px] text-[#1A1A1A] font-medium" numberOfLines={1}>
+                        {item.name}
+                      </Text>
+                    </View>
+                    <Text className="text-[13px] font-semibold text-[#1A1A1A]">
+                      {formatRupiah(item.price)}
+                    </Text>
+                  </View>
+                );
+              })
+            )}
+
+            <View className="gap-2 pt-1">
+              <View className="flex-row justify-between">
+                <Text className="text-[12px] text-[#6A6A6A]">Subtotal Komponen</Text>
+                <Text className="text-[12px] font-semibold text-[#1A1A1A]">
+                  {formatRupiah(totalPrice)}
+                </Text>
+              </View>
+              <View className="flex-row justify-between">
+                <Text className="text-[12px] text-[#6A6A6A]">Jasa Perakitan & Cable Mgmt</Text>
+                <Text className="text-[12px] font-semibold text-[#22C55E]">Gratis</Text>
+              </View>
+              <View className="flex-row justify-between">
+                <Text className="text-[12px] text-[#6A6A6A]">Stress Test 24 Jam Non-Stop</Text>
+                <Text className="text-[12px] font-semibold text-[#22C55E]">Termasuk</Text>
+              </View>
+              <View className="flex-row justify-between">
+                <Text className="text-[12px] text-[#6A6A6A]">Asuransi & Packing Kayu</Text>
+                <Text className="text-[12px] font-semibold text-[#1A1A1A]">
+                  {formatRupiah(shippingFee)}
+                </Text>
+              </View>
+              {discount > 0 && (
+                <View className="flex-row justify-between">
+                  <Text className="text-[12px] text-[#FE6900]">Voucher (NEONPC2025)</Text>
+                  <Text className="text-[12px] font-semibold text-[#FE6900]">-Rp 500.000</Text>
+                </View>
+              )}
+
+              <View className="flex-row justify-between pt-3 border-t border-[#F0F0F0] items-center">
+                <Text className="text-[14px] font-semibold text-[#1A1A1A]">Total Pembayaran</Text>
+                <Text className="text-[19px] font-bold text-[#FE6900]">
+                  {formatRupiah(grandTotal)}
+                </Text>
+              </View>
             </View>
           </View>
 
-          <View className="flex-row justify-between py-1">
-            <View>
-              <Text className="text-[10px] text-[#94a3b8]">Penerima:</Text>
-              <Text className="text-[13px] font-bold text-white">Builder PayCom</Text>
-              <Text className="text-[11px] text-[#cbd5e1]">Malang, Jawa Timur</Text>
+          {/* Bukti Pembayaran / Dokumen (expo-document-picker & expo-camera) */}
+          <View className="rounded-[20px] bg-[#F5F5F5] p-4 gap-3">
+            <View className="flex-row items-center justify-between">
+              <View className="flex-row items-center gap-2">
+                <MaterialIcons name="attach-file" size={18} color="#FE6900" />
+                <Text className="text-[14px] font-semibold text-[#1A1A1A]">
+                  Bukti Pembayaran / Dokumen
+                </Text>
+              </View>
+              {document && (
+                <TouchableOpacity
+                  onPress={() => setDocument(null)}
+                  className="px-2.5 py-1 rounded-full bg-[#FEF2F2]"
+                >
+                  <Text className="text-[10px] font-semibold text-[#DC2626]">Hapus File</Text>
+                </TouchableOpacity>
+              )}
             </View>
-            <View className="items-end">
-              <Text className="text-[10px] text-[#94a3b8]">Estimasi Daya:</Text>
-              <Text className="text-[13px] font-bold text-[#60a5fa]">{totalWattage} Watt</Text>
-              <Text className="text-[11px] text-[#cbd5e1]">{filledCount} Komponen Terpasang</Text>
+
+            <View className="flex-row gap-2.5">
+              <TouchableOpacity
+                onPress={pickDocument}
+                activeOpacity={0.85}
+                className="flex-1 h-12 rounded-2xl bg-[#1A1A1A] flex-row items-center justify-center gap-1.5"
+              >
+                <MaterialIcons name="upload-file" size={17} color="#FFFFFF" />
+                <Text className="text-[13px] font-semibold text-white">Pilih Dokumen</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={() =>
+                  router.push({ pathname: '/camera', params: { target: 'invoice' } })
+                }
+                activeOpacity={0.85}
+                className="flex-1 h-12 rounded-2xl bg-white border border-[#E5E5E5] flex-row items-center justify-center gap-1.5"
+              >
+                <MaterialIcons name="photo-camera" size={17} color="#1A1A1A" />
+                <Text className="text-[13px] font-semibold text-[#1A1A1A]">Ambil Foto</Text>
+              </TouchableOpacity>
             </View>
-          </View>
-        </View>
 
-        {/* Components breakdown */}
-        <View className="mt-4 rounded-2xl bg-[#131d3b] border border-[#3b82f6]/50 p-4 gap-3 shadow-sm">
-          <Text className="text-[14px] font-bold text-white pb-2 border-b border-[#1e293b]">
-            Daftar Komponen ({filledCount} Item)
-          </Text>
-
-          {filledCount === 0 ? (
-            <Text className="text-[12px] text-[#94a3b8] py-2">Belum ada komponen yang dipilih.</Text>
-          ) : (
-            filledSlots.map((slot) => {
-              const item = slot.selectedItem!;
-              return (
-                <View key={slot.id} className="flex-row items-center gap-3 py-2 border-b border-[#1e293b]">
+            {/* Captured Camera Photo Preview */}
+            {paymentProofPhoto && (
+              <View className="p-3 rounded-2xl bg-white gap-2">
+                <View className="flex-row items-center justify-between">
+                  <Text className="text-[11px] font-semibold text-[#22C55E] uppercase">
+                    Foto Bukti Terlampir (Kamera)
+                  </Text>
+                  <TouchableOpacity
+                    onPress={() => setPaymentProofPhoto(null)}
+                    className="px-2.5 py-1 rounded-full bg-[#FEF2F2]"
+                  >
+                    <Text className="text-[10px] font-semibold text-[#DC2626]">Hapus Foto</Text>
+                  </TouchableOpacity>
+                </View>
+                <View className="w-full h-44 rounded-xl overflow-hidden bg-[#F2F2F2]">
                   <Image
-                    source={{ uri: item.image }}
-                    className="w-12 h-12 rounded-xl bg-[#0b132b] border border-[#1e293b] shrink-0"
+                    source={{ uri: paymentProofPhoto }}
+                    className="w-full h-full"
                     style={{ resizeMode: 'cover' }}
                   />
+                </View>
+              </View>
+            )}
+
+            {/* Selected Document Metadata */}
+            {document ? (
+              <View className="p-3.5 rounded-2xl bg-white gap-1.5">
+                <View>
+                  <Text className="text-[10px] text-[#6A6A6A] uppercase font-semibold">
+                    Nama File
+                  </Text>
+                  <Text className="text-[13px] text-[#1A1A1A] font-semibold">{document.name}</Text>
+                </View>
+                <View className="flex-row gap-4 mt-1">
                   <View className="flex-1">
-                    <Text className="text-[10px] text-[#60a5fa] font-bold uppercase">{slot.name} ({slot.category})</Text>
-                    <Text className="text-[12px] text-white font-bold" numberOfLines={1}>{item.name}</Text>
+                    <Text className="text-[10px] text-[#6A6A6A] uppercase font-semibold">
+                      Ukuran
+                    </Text>
+                    <Text className="text-[12px] text-[#1A1A1A]">{formatFileSize(document.size)}</Text>
                   </View>
-                  <Text className="text-[12px] font-bold text-white">{formatRupiah(item.price)}</Text>
+                  <View className="flex-1">
+                    <Text className="text-[10px] text-[#6A6A6A] uppercase font-semibold">
+                      MIME Type
+                    </Text>
+                    <Text className="text-[12px] text-[#1A1A1A]">
+                      {document.mimeType ?? 'Tidak diketahui'}
+                    </Text>
+                  </View>
                 </View>
-              );
-            })
-          )}
-
-          <View className="gap-2 pt-2">
-            <View className="flex-row justify-between">
-              <Text className="text-[12px] text-[#cbd5e1]">Subtotal Komponen</Text>
-              <Text className="text-[12px] font-bold text-white">{formatRupiah(totalPrice)}</Text>
-            </View>
-            <View className="flex-row justify-between">
-              <Text className="text-[12px] text-[#cbd5e1]">Jasa Perakitan & Cable Mgmt</Text>
-              <Text className="text-[12px] font-bold text-[#60a5fa]">Gratis</Text>
-            </View>
-            <View className="flex-row justify-between">
-              <Text className="text-[12px] text-[#cbd5e1]">Stress Test 24 Jam Non-Stop</Text>
-              <Text className="text-[12px] font-bold text-[#60a5fa]">Termasuk</Text>
-            </View>
-            <View className="flex-row justify-between">
-              <Text className="text-[12px] text-[#cbd5e1]">Asuransi Pengiriman & Packing Kayu</Text>
-              <Text className="text-[12px] font-bold text-white">{formatRupiah(shippingFee)}</Text>
-            </View>
-            {discount > 0 && (
-              <View className="flex-row justify-between">
-                <Text className="text-[12px] text-[#60a5fa]">Voucher Promo (NEONPC2025)</Text>
-                <Text className="text-[12px] font-bold text-[#60a5fa]">-Rp 500.000</Text>
+                <View className="mt-1">
+                  <Text className="text-[10px] text-[#6A6A6A] uppercase font-semibold">URI</Text>
+                  <Text className="text-[11px] text-[#6A6A6A]" numberOfLines={2}>
+                    {document.uri}
+                  </Text>
+                </View>
               </View>
-            )}
-
-            <View className="flex-row justify-between pt-3 border-t border-[#1e293b] items-center">
-              <Text className="text-[14px] font-bold text-white">Total Pembayaran</Text>
-              <Text className="text-[18px] font-extrabold text-[#60a5fa]">{formatRupiah(grandTotal)}</Text>
-            </View>
+            ) : !paymentProofPhoto ? (
+              <Text className="text-[12px] text-[#6A6A6A] leading-relaxed">
+                Pilih file PDF/gambar dari perangkat atau ambil foto langsung untuk melampirkan bukti transaksi.
+              </Text>
+            ) : null}
           </View>
-        </View>
 
-        {/* Lampiran Bukti Pembayaran (expo-document-picker & expo-camera) */}
-        <View className="mt-4 rounded-2xl bg-[#131d3b] border border-[#3b82f6]/50 p-4 gap-3 shadow-sm">
-          <View className="flex-row items-center justify-between pb-2 border-b border-[#1e293b]">
-            <View className="flex-row items-center gap-2">
-              <MaterialIcons name="attach-file" size={18} color="#60a5fa" />
-              <Text className="text-[14px] font-bold text-white">Bukti Pembayaran / Dokumen</Text>
-            </View>
-            {document && (
-              <TouchableOpacity
-                onPress={() => setDocument(null)}
-                className="px-2 py-1 rounded-lg bg-red-950/50 border border-red-500/40"
+          {/* Bottom Action Buttons */}
+          <View className="gap-2.5 pt-1">
+            <TouchableOpacity
+              onPress={handleCopyInvoice}
+              activeOpacity={0.82}
+              className="w-full h-[50px] rounded-full bg-[#F2F2F2] items-center justify-center flex-row gap-2"
+            >
+              <MaterialIcons
+                name={invoiceCopied ? 'check' : 'content-copy'}
+                size={18}
+                color={invoiceCopied ? '#22C55E' : '#1A1A1A'}
+              />
+              <Text
+                className="text-[13px] font-semibold"
+                style={{ color: invoiceCopied ? '#22C55E' : '#1A1A1A' }}
               >
-                <Text className="text-[10px] font-bold text-red-400">Hapus</Text>
-              </TouchableOpacity>
-            )}
-          </View>
-
-          <View className="flex-row gap-2">
-            <TouchableOpacity
-              onPress={pickDocument}
-              className="flex-1 py-2.5 px-3 rounded-xl bg-[#2563eb]/20 border border-[#3b82f6]/50 flex-row items-center justify-center gap-1.5"
-            >
-              <MaterialIcons name="upload-file" size={16} color="#60a5fa" />
-              <Text className="text-[12px] font-bold text-[#60a5fa]">Pilih Dokumen</Text>
+                {invoiceCopied ? 'Ringkasan Invoice Tersalin!' : 'Salin Ringkasan Invoice'}
+              </Text>
             </TouchableOpacity>
 
             <TouchableOpacity
-              onPress={() => router.push('/camera')}
-              className="flex-1 py-2.5 px-3 rounded-xl bg-[#0b132b] border border-[#3b82f6]/40 flex-row items-center justify-center gap-1.5"
+              onPress={handleClose}
+              activeOpacity={0.88}
+              className="w-full h-[54px] rounded-full bg-[#FE6900] items-center justify-center flex-row gap-2"
             >
-              <MaterialIcons name="photo-camera" size={16} color="#e2e8f0" />
-              <Text className="text-[12px] font-bold text-white">Ambil Foto</Text>
+              <MaterialIcons name="check" size={19} color="#FFFFFF" />
+              <Text className="text-[14px] font-bold text-white">Selesai & Kembali</Text>
             </TouchableOpacity>
           </View>
-
-          {document ? (
-            <View className="p-3 rounded-xl bg-[#0b132b] border border-[#1e293b] gap-1.5">
-              <View>
-                <Text className="text-[10px] text-[#94a3b8] uppercase font-bold">Nama File</Text>
-                <Text className="text-[12px] text-white font-semibold">{document.name}</Text>
-              </View>
-              <View className="flex-row gap-4">
-                <View className="flex-1">
-                  <Text className="text-[10px] text-[#94a3b8] uppercase font-bold">Ukuran</Text>
-                  <Text className="text-[12px] text-[#e2e8f0]">{formatFileSize(document.size)}</Text>
-                </View>
-                <View className="flex-1">
-                  <Text className="text-[10px] text-[#94a3b8] uppercase font-bold">MIME Type</Text>
-                  <Text className="text-[12px] text-[#e2e8f0]">{document.mimeType ?? 'Tidak diketahui'}</Text>
-                </View>
-              </View>
-              <View>
-                <Text className="text-[10px] text-[#94a3b8] uppercase font-bold">URI</Text>
-                <Text className="text-[11px] text-[#94a3b8]" numberOfLines={2}>{document.uri}</Text>
-              </View>
-            </View>
-          ) : (
-            <Text className="text-[11px] text-[#cbd5e1]">
-              Pilih file PDF/gambar dari perangkat atau ambil foto langsung untuk melampirkan bukti transaksi.
-            </Text>
-          )}
-        </View>
-
-        <View className="mt-5 gap-2.5">
-          <TouchableOpacity
-            onPress={handleCopyInvoice}
-            className="w-full py-3 rounded-full bg-[#131d3b] border border-[#3b82f6]/50 items-center justify-center flex-row gap-2"
-          >
-            <MaterialIcons
-              name={invoiceCopied ? 'check' : 'content-copy'}
-              size={18}
-              color={invoiceCopied ? '#4ade80' : '#60a5fa'}
-            />
-            <Text className={`text-[13px] font-bold ${invoiceCopied ? 'text-green-400' : 'text-[#60a5fa]'}`}>
-              {invoiceCopied ? 'Ringkasan Invoice Tersalin!' : 'Salin Ringkasan Invoice'}
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            onPress={handleClose}
-            className="w-full py-3.5 rounded-full bg-[#2563eb] items-center justify-center flex-row gap-2 shadow-sm"
-          >
-            <MaterialIcons name="check" size={18} color="#ffffff" />
-            <Text className="text-[14px] font-bold text-white">Selesai & Kembali</Text>
-          </TouchableOpacity>
         </View>
       </ScrollView>
     </View>

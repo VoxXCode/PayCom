@@ -9,7 +9,11 @@ interface ExternalProductCardProps {
   isGrid?: boolean;
 }
 
-export default function ExternalProductCard({ product, onPress, isGrid = false }: ExternalProductCardProps) {
+export default function ExternalProductCard({
+  product,
+  onPress,
+  isGrid = false,
+}: ExternalProductCardProps) {
   const [isFavorite, setIsFavorite] = useState(false);
 
   const priceIdr = Math.round(product.price * 16000);
@@ -24,20 +28,27 @@ export default function ExternalProductCard({ product, onPress, isGrid = false }
       <TouchableOpacity
         activeOpacity={0.85}
         onPress={onPress}
-        className="w-full flex-1 rounded-2xl bg-[#131d3b] border border-[#3b82f6]/50 p-3 justify-between shadow-sm relative"
+        className="w-full flex-1 rounded-[20px] bg-[#F5F5F5] p-3 justify-between relative"
       >
         <TouchableOpacity
           onPress={() => setIsFavorite(!isFavorite)}
-          className="absolute top-2.5 right-2.5 z-10 w-7 h-7 rounded-full bg-[#0b132b]/90 border border-[#3b82f6]/40 items-center justify-center"
+          className="absolute top-3 right-3 z-10 w-8 h-8 rounded-full bg-white items-center justify-center"
+          style={{
+            shadowColor: '#000',
+            shadowOffset: { width: 0, height: 1 },
+            shadowOpacity: 0.06,
+            shadowRadius: 4,
+            elevation: 2,
+          }}
         >
           <Ionicons
-            name={isFavorite ? "heart" : "heart-outline"}
-            size={14}
-            color={isFavorite ? "#f43f5e" : "#94a3b8"}
+            name={isFavorite ? 'heart' : 'heart-outline'}
+            size={15}
+            color={isFavorite ? '#FE6900' : '#6A6A6A'}
           />
         </TouchableOpacity>
 
-        <View className="w-full h-32 rounded-xl bg-[#0b132b] overflow-hidden items-center justify-center border border-[#1e293b] p-2 mb-2.5">
+        <View className="w-full h-32 rounded-2xl bg-white overflow-hidden items-center justify-center p-2.5 mb-2.5">
           {product.thumbnail ? (
             <Image
               source={{ uri: product.thumbnail }}
@@ -45,29 +56,30 @@ export default function ExternalProductCard({ product, onPress, isGrid = false }
               resizeMode="contain"
             />
           ) : (
-            <MaterialIcons name="devices" size={32} color="#64748b" />
+            <MaterialIcons name="devices" size={32} color="#6A6A6A" />
           )}
         </View>
 
         <View className="flex-1 justify-between">
           <View>
-            <Text className="text-[10px] font-bold text-[#60a5fa] uppercase tracking-wide">
+            <Text className="text-[10px] font-semibold text-[#FE6900] uppercase tracking-wide">
               {product.brand || product.category}
             </Text>
-            <Text className="text-[12px] font-bold text-white mt-0.5 leading-snug" numberOfLines={2}>
+            <Text
+              className="text-[13px] font-semibold text-[#1A1A1A] mt-0.5 leading-snug"
+              numberOfLines={2}
+            >
               {product.title}
             </Text>
           </View>
 
-          <View className="mt-2 pt-2 border-t border-[#1e293b] flex-row items-center justify-between">
-            <View>
-              <Text className="text-[12px] font-extrabold text-white">
-                {formattedIdr}
-              </Text>
-            </View>
-            <View className="flex-row items-center gap-0.5 bg-[#0b132b] border border-[#1e293b] px-1.5 py-0.5 rounded">
-              <MaterialIcons name="star" size={11} color="#facc15" />
-              <Text className="text-[10px] font-bold text-white">
+          <View className="mt-2.5 pt-2 border-t border-[#E6E6E6] flex-row items-center justify-between">
+            <Text className="text-[12px] font-bold text-[#1A1A1A]" numberOfLines={1}>
+              {formattedIdr}
+            </Text>
+            <View className="flex-row items-center gap-0.5 bg-white px-1.5 py-0.5 rounded-full">
+              <MaterialIcons name="star" size={11} color="#FE6900" />
+              <Text className="text-[10px] font-semibold text-[#1A1A1A]">
                 {product.rating}
               </Text>
             </View>
@@ -81,9 +93,9 @@ export default function ExternalProductCard({ product, onPress, isGrid = false }
     <TouchableOpacity
       activeOpacity={0.85}
       onPress={onPress}
-      className="p-3.5 rounded-2xl bg-[#131d3b] border border-[#3b82f6]/50 mb-3 flex-row gap-3.5 shadow-sm relative"
+      className="p-3.5 rounded-[20px] bg-[#F5F5F5] mb-3 flex-row gap-3.5 items-center"
     >
-      <View className="w-20 h-20 rounded-2xl bg-[#0b132b] overflow-hidden items-center justify-center border border-[#1e293b] shrink-0">
+      <View className="w-20 h-20 rounded-2xl bg-white overflow-hidden items-center justify-center p-2 shrink-0">
         {product.thumbnail ? (
           <Image
             source={{ uri: product.thumbnail }}
@@ -91,45 +103,37 @@ export default function ExternalProductCard({ product, onPress, isGrid = false }
             resizeMode="contain"
           />
         ) : (
-          <MaterialIcons name="laptop" size={32} color="#64748b" />
+          <MaterialIcons name="laptop" size={30} color="#6A6A6A" />
         )}
       </View>
 
       <View className="flex-1 justify-between">
         <View>
-          <View className="flex-row items-center justify-between gap-1">
-            <View className="px-2 py-0.5 rounded-full bg-[#2563eb]/20 border border-[#3b82f6]/40">
-              <Text className="text-[10px] text-[#60a5fa] font-bold uppercase">
-                {product.brand || product.category}
-              </Text>
-            </View>
-            <View className="flex-row items-center gap-1">
-              <MaterialIcons name="star" size={13} color="#facc15" />
-              <Text className="text-[11px] font-bold text-white">
+          <View className="flex-row items-center justify-between gap-2">
+            <Text className="text-[10px] text-[#FE6900] font-semibold uppercase tracking-wide">
+              {product.brand || product.category}
+            </Text>
+            <View className="flex-row items-center gap-0.5 bg-white px-2 py-0.5 rounded-full">
+              <MaterialIcons name="star" size={12} color="#FE6900" />
+              <Text className="text-[11px] font-semibold text-[#1A1A1A]">
                 {product.rating}
               </Text>
             </View>
           </View>
 
-          <Text className="text-[13px] font-bold text-white mt-1" numberOfLines={1}>
+          <Text className="text-[14px] font-semibold text-[#1A1A1A] mt-0.5" numberOfLines={1}>
             {product.title}
           </Text>
-          <Text className="text-[11px] text-[#cbd5e1] mt-0.5" numberOfLines={1}>
+          <Text className="text-[12px] text-[#6A6A6A] mt-0.5" numberOfLines={1}>
             {product.description}
           </Text>
         </View>
 
-        <View className="flex-row items-center justify-between pt-2 border-t border-[#1e293b] mt-1.5">
-          <View>
-            <Text className="text-[10px] text-[#94a3b8]">Harga Pasar (${product.price}):</Text>
-            <Text className="text-[13px] font-extrabold text-[#60a5fa]">
-              {formattedIdr}
-            </Text>
-          </View>
-          <View className="px-2.5 py-1 rounded-lg bg-[#0b132b] border border-[#1e293b] flex-row items-center gap-1">
-            <MaterialIcons name="inventory-2" size={12} color="#60a5fa" />
-            <Text className="text-[10px] text-[#e2e8f0] font-semibold">
-              Stok: {product.stock}
+        <View className="flex-row items-center justify-between pt-2 mt-1.5 border-t border-[#E6E6E6]">
+          <Text className="text-[14px] font-bold text-[#1A1A1A]">{formattedIdr}</Text>
+          <View className="px-2.5 py-1 rounded-full bg-white">
+            <Text className="text-[10px] text-[#6A6A6A] font-medium">
+              Stok {product.stock}
             </Text>
           </View>
         </View>

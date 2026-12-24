@@ -17,6 +17,7 @@ import * as LocalAuthentication from 'expo-local-authentication';
 import * as SecureStore from 'expo-secure-store';
 import * as Haptics from 'expo-haptics';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
+import PayComLogo from '../components/PayComLogo';
 
 const BIOMETRIC_CRED_KEY = 'paycom_biometric_credentials';
 
@@ -66,7 +67,7 @@ export default function LoginScreen() {
     }
 
     if (!cleanEmail || !password) {
-      setErrorMessage('Email and password are required.');
+      setErrorMessage('Email dan kata sandi wajib diisi.');
       return;
     }
 
@@ -94,7 +95,7 @@ export default function LoginScreen() {
         }
       }
     } catch (err: any) {
-      setErrorMessage(err?.message || 'Unable to connect to authentication server.');
+      setErrorMessage(err?.message || 'Tidak dapat terhubung ke server autentikasi.');
     } finally {
       setIsSubmitting(false);
     }
@@ -105,7 +106,9 @@ export default function LoginScreen() {
     setErrorMessage(null);
 
     if (Platform.OS === 'web') {
-      setErrorMessage('Login Fingerprint / Face ID hanya tersedia di perangkat mobile (Android / iOS).');
+      setErrorMessage(
+        'Login Fingerprint / Face ID hanya tersedia di perangkat mobile (Android / iOS).'
+      );
       return;
     }
 
@@ -125,13 +128,17 @@ export default function LoginScreen() {
 
       const isEnrolled = await LocalAuthentication.isEnrolledAsync();
       if (!isEnrolled) {
-        setErrorMessage('Belum ada Fingerprint atau Face ID yang terdaftar di pengaturan perangkat.');
+        setErrorMessage(
+          'Belum ada Fingerprint atau Face ID yang terdaftar di pengaturan perangkat.'
+        );
         return;
       }
 
       const savedRaw = await SecureStore.getItemAsync(BIOMETRIC_CRED_KEY);
       if (!savedRaw) {
-        setErrorMessage('Silakan masuk dengan Email & Password satu kali terlebih dahulu untuk mengaktifkan login biometrik.');
+        setErrorMessage(
+          'Silakan masuk dengan Email & Password satu kali terlebih dahulu untuk mengaktifkan login biometrik.'
+        );
         return;
       }
 
@@ -172,68 +179,69 @@ export default function LoginScreen() {
   const handleForgotPassword = async () => {
     const cleanEmail = email.trim();
     if (!cleanEmail) {
-      Alert.alert('Forgot Password', 'Please enter your email address first.');
+      Alert.alert('Lupa Kata Sandi', 'Masukkan alamat email kamu terlebih dahulu.');
       return;
     }
     if (!isSupabaseConfigured) {
-      Alert.alert('Supabase Not Configured', 'Please configure your .env file first.');
+      Alert.alert('Supabase Belum Dikonfigurasi', 'Lengkapi file .env terlebih dahulu.');
       return;
     }
 
     const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail);
     if (error) {
-      Alert.alert('Reset Password Failed', error.message);
+      Alert.alert('Gagal Reset Sandi', error.message);
       return;
     }
-    Alert.alert('Check Your Email', `Password reset link sent to ${cleanEmail}.`);
+    Alert.alert('Cek Email Kamu', `Tautan reset kata sandi dikirim ke ${cleanEmail}.`);
   };
 
   const handleSocialPress = (provider: string) => {
     Alert.alert(
-      `${provider} Sign In`,
-      `${provider} OAuth is not enabled yet. Please sign in using Email and Password.`
+      `Masuk dengan ${provider}`,
+      `OAuth ${provider} belum diaktifkan. Silakan masuk menggunakan Email dan Kata Sandi.`
     );
   };
 
   return (
-    <View className="flex-1 bg-surface">
-      <StatusBar style="light" />
+    <View className="flex-1 bg-white">
+      <StatusBar style="dark" />
 
       <ScrollView
-        className="flex-1 w-full bg-surface"
+        className="flex-1 w-full bg-white"
         contentContainerStyle={{
           flexGrow: 1,
           justifyContent: 'center',
           paddingTop: Math.max(insets.top, 24) + 16,
           paddingBottom: Math.max(insets.bottom, 24) + 16,
-          paddingHorizontal: 28,
+          paddingHorizontal: 24,
         }}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
         <View className="w-full max-w-[400px] self-center">
-          <View className="items-center mb-9">
-            <Text className="text-[28px] font-bold text-on-surface tracking-tight text-center">
-              Sign In
+          <View className="items-center mb-8">
+            <PayComLogo variant="orange" size="lg" />
+            <Text className="text-[26px] font-bold text-[#1A1A1A] tracking-tight text-center mt-6">
+              Masuk ke <Text className="text-[#FE6900]">Akunmu</Text>
             </Text>
-            <Text className="text-[13px] text-outline text-center mt-2">
-              Hi! Welcome back, you've been missed
+            <Text className="text-[13px] text-[#6A6A6A] text-center mt-2 leading-relaxed">
+              Selamat datang kembali, lanjutkan rakitan PC impianmu.
             </Text>
           </View>
 
           {!isSupabaseConfigured && (
-            <View className="mb-4 p-3 rounded-xl bg-amber-950/40 border border-amber-500/40 flex-row items-start gap-2">
-              <MaterialIcons name="warning-amber" size={16} color="#fbbf24" />
-              <Text className="flex-1 text-[11px] text-amber-200/90 leading-relaxed">
+            <View className="mb-4 p-3.5 rounded-2xl bg-[#FFF3EB] border border-[#FFD1B0] flex-row items-start gap-2.5">
+              <MaterialIcons name="warning-amber" size={18} color="#FE6900" />
+              <Text className="flex-1 text-[12px] text-[#9A3412] leading-relaxed">
                 Isi EXPO_PUBLIC_SUPABASE_URL dan EXPO_PUBLIC_SUPABASE_ANON_KEY di file .env.
               </Text>
             </View>
           )}
 
           {errorMessage && (
-            <View className="mb-4 p-3 rounded-xl bg-red-950/40 border border-red-500/40 flex-row items-start gap-2">
-              <MaterialIcons name="error-outline" size={16} color="#f87171" />
-              <Text className="flex-1 text-[12px] text-red-200 leading-relaxed">
+            <View className="mb-4 p-3.5 rounded-2xl bg-[#FEF2F2] border border-[#FECACA] flex-row items-start gap-2.5">
+              <MaterialIcons name="error-outline" size={18} color="#DC2626" />
+              <Text className="flex-1 text-[12px] text-[#991B1B] leading-relaxed">
                 {errorMessage}
               </Text>
             </View>
@@ -241,49 +249,46 @@ export default function LoginScreen() {
 
           <View className="gap-4">
             <View>
-              <Text className="text-[13px] font-medium text-on-surface-variant mb-1.5">
-                Email
-              </Text>
+              <Text className="text-[13px] font-medium text-[#1A1A1A] mb-1.5">Email</Text>
               <TextInput
                 value={email}
                 onChangeText={setEmail}
                 editable={!isSubmitting}
-                placeholder="example@gmail.com"
-                placeholderTextColor="#8c909f"
+                placeholder="nama@email.com"
+                placeholderTextColor="#6A6A6A"
                 keyboardType="email-address"
                 autoCapitalize="none"
                 autoCorrect={false}
                 autoComplete="email"
-                className="h-12 px-4 rounded-xl bg-surface-container-high text-on-surface text-[14px]"
+                className="h-[52px] px-4 rounded-2xl bg-[#F2F2F2] text-[#1A1A1A] text-[14px]"
               />
             </View>
 
             <View>
-              <Text className="text-[13px] font-medium text-on-surface-variant mb-1.5">
-                Password
-              </Text>
-              <View className="h-12 pl-4 pr-2 rounded-xl bg-surface-container-high flex-row items-center">
+              <Text className="text-[13px] font-medium text-[#1A1A1A] mb-1.5">Kata Sandi</Text>
+              <View className="h-[52px] pl-4 pr-1.5 rounded-2xl bg-[#F2F2F2] flex-row items-center">
                 <TextInput
                   value={password}
                   onChangeText={setPassword}
                   editable={!isSubmitting}
-                  placeholder="••••••••••••••"
-                  placeholderTextColor="#8c909f"
+                  placeholder="••••••••••••"
+                  placeholderTextColor="#6A6A6A"
                   secureTextEntry={!showPassword}
                   autoCapitalize="none"
                   autoCorrect={false}
                   autoComplete="password"
-                  className="flex-1 h-full text-on-surface text-[14px]"
+                  className="flex-1 h-full text-[#1A1A1A] text-[14px]"
                 />
                 <TouchableOpacity
                   onPress={() => setShowPassword((prev) => !prev)}
                   disabled={isSubmitting}
-                  className="w-10 h-10 items-center justify-center"
+                  accessibilityLabel="Tampilkan atau sembunyikan kata sandi"
+                  className="w-11 h-11 items-center justify-center"
                 >
                   <MaterialIcons
                     name={showPassword ? 'visibility' : 'visibility-off'}
                     size={20}
-                    color="#c2c6d6"
+                    color="#6A6A6A"
                   />
                 </TouchableOpacity>
               </View>
@@ -291,10 +296,10 @@ export default function LoginScreen() {
               <TouchableOpacity
                 onPress={handleForgotPassword}
                 disabled={isSubmitting}
-                className="self-end mt-2"
+                className="self-end mt-2 py-1"
               >
-                <Text className="text-[12px] font-medium text-on-surface-variant underline">
-                  Forgot Password?
+                <Text className="text-[12px] font-semibold text-[#FE6900]">
+                  Lupa Kata Sandi?
                 </Text>
               </TouchableOpacity>
             </View>
@@ -303,73 +308,82 @@ export default function LoginScreen() {
           <TouchableOpacity
             onPress={handleSignIn}
             disabled={isSubmitting}
-            className={`w-full h-[52px] rounded-full mt-7 flex-row items-center justify-center gap-2 shadow-sm ${
-              isSubmitting ? 'bg-primary/60' : 'bg-primary active:opacity-85'
-            }`}
+            activeOpacity={0.88}
+            className="w-full h-[54px] rounded-full mt-6 bg-[#FE6900] flex-row items-center justify-center gap-2"
+            style={{
+              opacity: isSubmitting ? 0.65 : 1,
+              shadowColor: '#FE6900',
+              shadowOffset: { width: 0, height: 6 },
+              shadowOpacity: 0.25,
+              shadowRadius: 12,
+              elevation: 6,
+            }}
           >
             {isSubmitting ? (
               <>
-                <ActivityIndicator size="small" color="#002e6a" />
-                <Text className="text-on-primary text-[15px] font-bold">Signing In...</Text>
+                <ActivityIndicator size="small" color="#FFFFFF" />
+                <Text className="text-white text-[15px] font-bold">Memproses...</Text>
               </>
             ) : (
-              <Text className="text-on-primary text-[15px] font-bold">Sign In</Text>
+              <Text className="text-white text-[15px] font-bold">Masuk</Text>
             )}
           </TouchableOpacity>
 
           <TouchableOpacity
             onPress={handleBiometricSignIn}
             disabled={isSubmitting}
-            className="w-full h-[48px] rounded-full mt-3 border border-surface-variant bg-surface-container-low flex-row items-center justify-center gap-2 active:opacity-80"
+            activeOpacity={0.82}
+            className="w-full h-[52px] rounded-full mt-3 bg-[#1A1A1A] flex-row items-center justify-center gap-2"
           >
-            <MaterialIcons name="fingerprint" size={20} color="#38bdf8" />
-            <Text className="text-on-surface text-[13px] font-semibold">
-              Sign In with {biometricLabel}
+            <MaterialIcons name="fingerprint" size={20} color="#FE6900" />
+            <Text className="text-white text-[13px] font-semibold">
+              Masuk dengan {biometricLabel}
             </Text>
           </TouchableOpacity>
 
           <View className="flex-row items-center my-7">
-            <View className="flex-1 h-[1px] bg-surface-variant" />
-            <Text className="px-3 text-[12px] text-outline">Or sign in with</Text>
-            <View className="flex-1 h-[1px] bg-surface-variant" />
+            <View className="flex-1 h-[1px] bg-[#EAEAEA]" />
+            <Text className="px-3 text-[12px] text-[#6A6A6A]">Atau masuk dengan</Text>
+            <View className="flex-1 h-[1px] bg-[#EAEAEA]" />
           </View>
 
           <View className="flex-row items-center justify-center gap-4">
             <TouchableOpacity
               onPress={() => handleSocialPress('Apple')}
               disabled={isSubmitting}
-              className="w-14 h-14 rounded-full border border-surface-variant bg-surface-container-low items-center justify-center"
+              className="w-14 h-14 rounded-full bg-[#F2F2F2] items-center justify-center"
             >
-              <FontAwesome name="apple" size={22} color="#dfe2f1" />
+              <FontAwesome name="apple" size={22} color="#1A1A1A" />
             </TouchableOpacity>
 
             <TouchableOpacity
               onPress={() => handleSocialPress('Google')}
               disabled={isSubmitting}
-              className="w-14 h-14 rounded-full border border-surface-variant bg-surface-container-low items-center justify-center"
+              className="w-14 h-14 rounded-full bg-[#F2F2F2] items-center justify-center"
             >
-              <FontAwesome name="google" size={20} color="#dfe2f1" />
+              <FontAwesome name="google" size={20} color="#1A1A1A" />
             </TouchableOpacity>
 
             <TouchableOpacity
               onPress={() => handleSocialPress('Facebook')}
               disabled={isSubmitting}
-              className="w-14 h-14 rounded-full border border-surface-variant bg-surface-container-low items-center justify-center"
+              className="w-14 h-14 rounded-full bg-[#F2F2F2] items-center justify-center"
             >
-              <FontAwesome name="facebook" size={20} color="#dfe2f1" />
+              <FontAwesome name="facebook" size={20} color="#1A1A1A" />
             </TouchableOpacity>
           </View>
 
           <View className="flex-row items-center justify-center gap-1 mt-8">
-            <Text className="text-[13px] text-outline">Don't have an account?</Text>
+            <Text className="text-[13px] text-[#6A6A6A]">Belum punya akun?</Text>
             <TouchableOpacity
               onPress={() => {
                 setErrorMessage(null);
                 router.push('/register');
               }}
               disabled={isSubmitting}
+              className="py-1 px-1"
             >
-              <Text className="text-[13px] font-semibold text-secondary underline">Sign Up</Text>
+              <Text className="text-[13px] font-bold text-[#FE6900] underline">Daftar</Text>
             </TouchableOpacity>
           </View>
         </View>

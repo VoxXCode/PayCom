@@ -9,14 +9,14 @@ interface ErrorMessageProps {
 
 export default function ErrorMessage({ message, onRetry }: ErrorMessageProps) {
   return (
-    <View className="my-3 p-4 rounded-2xl bg-red-950/30 border border-red-500/30 gap-3">
+    <View className="my-3 p-4 rounded-2xl bg-[#FEF2F2] border border-[#FECACA] gap-3">
       <View className="flex-row items-start gap-3">
-        <View className="w-8 h-8 rounded-lg bg-red-900/40 items-center justify-center shrink-0 mt-0.5">
-          <MaterialIcons name="error-outline" size={20} color="#f87171" />
+        <View className="w-9 h-9 rounded-xl bg-white items-center justify-center shrink-0">
+          <MaterialIcons name="error-outline" size={20} color="#DC2626" />
         </View>
         <View className="flex-1">
-          <Text className="text-[13px] font-bold text-red-400">Terjadi Kesalahan</Text>
-          <Text className="text-[12px] text-red-200/80 mt-1 leading-relaxed">
+          <Text className="text-[13px] font-bold text-[#B91C1C]">Terjadi Kesalahan</Text>
+          <Text className="text-[12px] text-[#7F1D1D] mt-0.5 leading-relaxed">
             {message}
           </Text>
         </View>
@@ -25,13 +25,13 @@ export default function ErrorMessage({ message, onRetry }: ErrorMessageProps) {
       {onRetry && (
         <TouchableOpacity
           onPress={onRetry}
-          className="self-end px-3.5 py-1.5 rounded-xl bg-red-900/50 border border-red-500/40 flex-row items-center gap-1.5"
+          activeOpacity={0.85}
+          className="self-end h-11 px-4 rounded-xl bg-[#1A1A1A] flex-row items-center gap-1.5"
         >
-          <MaterialIcons name="refresh" size={16} color="#fca5a5" />
-          <Text className="text-[12px] font-semibold text-red-200">Coba Lagi</Text>
+          <MaterialIcons name="refresh" size={16} color="#FFFFFF" />
+          <Text className="text-[12px] font-semibold text-white">Coba Lagi</Text>
         </TouchableOpacity>
       )}
     </View>
   );
 }
-

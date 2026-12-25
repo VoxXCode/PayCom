@@ -3,9 +3,11 @@ import { Platform } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import * as SecureStore from 'expo-secure-store';
-import * as Notifications from 'expo-notifications';
 import { useAuth } from './AuthContext';
-import { ensureLocalNotificationPermission } from '../services/notificationService';
+import {
+  ensureLocalNotificationPermission,
+  triggerInstantNotification,
+} from '../services/notificationService';
 
 export type AppLanguage = 'id' | 'en';
 export const USD_EXCHANGE_RATE = 16000;
@@ -313,46 +315,6 @@ export function BuildProvider({ children }: { children: React.ReactNode }) {
         bottleneckText: nextBottleneck,
       };
     }, [slots, language]);
-
-  useEffect(() => {
-    if (Platform.OS === 'web') return;
-    const BUILD_READY_NOTIF_ID = 'paycom-build-ready';
-
-    const syncBuildConditionNotification = async () => {
-      try {
-        if (filledCount === 5) {
-          const granted = await ensureLocalNotificationPermission();
-          if (!granted) return;
-
-          await Notifications.scheduleNotificationAsync({
-            identifier: BUILD_READY_NOTIF_ID,
-            content: {
-              title:
-                language === 'en'
-                  ? 'PC Build Complete (5/5)!'
-                  : 'Rakitan PC Lengkap (5/5)!',
-              body:
-                language === 'en'
-                  ? 'All components are installed. Tap to view Summary.'
-                  : 'Semua komponen terpasang. Ketuk untuk lihat Ringkasan.',
-              sound: true,
-              data: { screen: '/(tabs)/explore' },
-            },
-            trigger: null,
-          });
-        } else {
-          await Notifications.cancelScheduledNotificationAsync(BUILD_READY_NOTIF_ID).catch(
-            () => {}
-          );
-          await Notifications.dismissNotificationAsync(BUILD_READY_NOTIF_ID).catch(() => {});
-        }
-      } catch {
-        
-      }
-    };
-
-    void syncBuildConditionNotification();
-  }, [filledCount, language]);
 
   const triggerHaptic = useCallback(
     async (type: 'light' | 'medium' | 'success' | 'warning' = 'light') => {

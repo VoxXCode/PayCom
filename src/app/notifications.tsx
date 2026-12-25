@@ -36,6 +36,7 @@ export default function NotificationsScreen() {
   const [tokenError, setTokenError] = useState<string | null>(null);
   const [isFetchingToken, setIsFetchingToken] = useState<boolean>(false);
   const [tokenCopied, setTokenCopied] = useState<boolean>(false);
+  const [jsonCopied, setJsonCopied] = useState<boolean>(false);
   const [lastForegroundNotif, setLastForegroundNotif] = useState<{
     title: string;
     body: string;
@@ -43,10 +44,12 @@ export default function NotificationsScreen() {
   } | null>(null);
 
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const jsonCopyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     return () => {
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      if (jsonCopyTimerRef.current) clearTimeout(jsonCopyTimerRef.current);
     };
   }, []);
 
@@ -221,6 +224,16 @@ export default function NotificationsScreen() {
     copyTimerRef.current = setTimeout(() => setTokenCopied(false), 2000);
   }, [expoPushToken, triggerHaptic]);
 
+  const sampleJsonPayload = '{"screen":"/invoice","orderId":"PC-8891"}';
+
+  const handleCopyJsonPayload = useCallback(async () => {
+    await Clipboard.setStringAsync(sampleJsonPayload);
+    await triggerHaptic('success');
+    setJsonCopied(true);
+    if (jsonCopyTimerRef.current) clearTimeout(jsonCopyTimerRef.current);
+    jsonCopyTimerRef.current = setTimeout(() => setJsonCopied(false), 2000);
+  }, [triggerHaptic]);
+
   return (
     <View className="flex-1 bg-white" style={{ paddingTop: Math.max(insets.top, 14) }}>
       <StatusBar style="dark" />
@@ -381,17 +394,29 @@ export default function NotificationsScreen() {
               </View>
             )}
 
-            {/* Sample Deep-Link Payload Card */}
-            <View className="p-3.5 rounded-2xl bg-white gap-1.5">
-              <Text className="text-[11px] font-semibold text-[#1A1A1A]">
-                Contoh Data JSON Deep Link (expo.dev/notifications):
+            {/* Single Clean Copyable Data (JSON string) Card */}
+            <View className="p-3.5 rounded-2xl bg-white gap-2.5">
+              <Text className="text-[11px] font-semibold text-[#6A6A6A] uppercase">
+                Data (JSON string)
               </Text>
-              <Text className="text-[11px] font-mono text-[#6A6A6A]">
-                {'{ "screen": "/invoice", "orderId": "PC-8891" }'}
+              <Text className="text-[12px] font-mono text-[#1A1A1A]" selectable>
+                {sampleJsonPayload}
               </Text>
-              <Text className="text-[11px] font-mono text-[#6A6A6A]">
-                {'{ "screen": "/recommendations" }'}
-              </Text>
+              <TouchableOpacity
+                onPress={handleCopyJsonPayload}
+                activeOpacity={0.82}
+                className="h-11 rounded-xl items-center justify-center"
+                style={{
+                  backgroundColor: jsonCopied ? '#ECFDF5' : '#FFF3EB',
+                }}
+              >
+                <Text
+                  className="text-[12px] font-semibold"
+                  style={{ color: jsonCopied ? '#22C55E' : '#FE6900' }}
+                >
+                  {jsonCopied ? 'JSON Disalin!' : 'Salin Data JSON'}
+                </Text>
+              </TouchableOpacity>
             </View>
           </View>
 

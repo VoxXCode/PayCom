@@ -1,18 +1,18 @@
 import React, { useCallback } from 'react';
-import { Tabs, useRouter } from 'expo-router';
+import { Tabs, usePathname, useRouter } from 'expo-router';
 import { View, Text, TouchableOpacity } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBuild } from '../../context/BuildContext';
 
 type TabBarProps = {
-  state: {
+  state?: {
     index: number;
     routes: { key: string; name: string }[];
   };
-  navigation: {
+  navigation?: {
     navigate: (name: string) => void;
-    emit: (event: { type: string; target?: string; canPreventDefault?: boolean }) => {
+    emit?: (event: { type: string; target?: string; canPreventDefault?: boolean }) => {
       defaultPrevented: boolean;
     };
   };
@@ -21,6 +21,7 @@ type TabBarProps = {
 function CustomTabBar({ state, navigation }: TabBarProps) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const pathname = usePathname();
   const {
     totalPrice,
     filledCount,
@@ -31,11 +32,28 @@ function CustomTabBar({ state, navigation }: TabBarProps) {
   } = useBuild();
 
   const isEn = language === 'en';
-  const currentRouteName = state.routes[state.index]?.name ?? 'index';
+  const currentRouteName =
+    state?.routes?.[state.index]?.name ??
+    (pathname.includes('explore')
+      ? 'explore'
+      : pathname.includes('simulation')
+        ? 'simulation'
+        : pathname.includes('profile')
+          ? 'profile'
+          : 'index');
   const isBuildTab = currentRouteName === 'index';
   const isExploreTab = currentRouteName === 'explore';
   const isSimTab = currentRouteName === 'simulation';
   const isProfileTab = currentRouteName === 'profile';
+
+  const navigateToTab = (routeName: string) => {
+    if (navigation && typeof navigation.navigate === 'function') {
+      navigation.navigate(routeName);
+      return;
+    }
+    const targetPath = routeName === 'index' ? '/(tabs)' : `/(tabs)/${routeName}`;
+    router.navigate(targetPath as any);
+  };
 
   const tabs = [
     {
@@ -64,11 +82,11 @@ function CustomTabBar({ state, navigation }: TabBarProps) {
   const handleTabPress = (routeName: string, isCurrentlyFocused: boolean) => {
     void triggerHaptic('light');
     if (isCurrentlyFocused && routeName === 'index' && isExploreTab) {
-      navigation.navigate('index');
+      navigateToTab('index');
       return;
     }
     if (!isCurrentlyFocused || currentRouteName !== routeName) {
-      navigation.navigate(routeName);
+      navigateToTab(routeName);
     }
   };
 
@@ -76,7 +94,7 @@ function CustomTabBar({ state, navigation }: TabBarProps) {
   let ctaLabel = formatCompactRupiah(totalPrice);
   let handleCtaPress = () => {
     void triggerHaptic('light');
-    navigation.navigate('explore');
+    navigateToTab('explore');
   };
 
   if (isExploreTab) {
@@ -86,7 +104,7 @@ function CustomTabBar({ state, navigation }: TabBarProps) {
       if (filledCount > 0) {
         router.push('/invoice');
       } else {
-        navigation.navigate('index');
+        navigateToTab('index');
       }
     };
   } else if (isSimTab) {
@@ -98,7 +116,7 @@ function CustomTabBar({ state, navigation }: TabBarProps) {
     ctaLabel = isEn ? 'Summary' : 'Ringkasan';
     handleCtaPress = () => {
       void triggerHaptic('light');
-      navigation.navigate('explore');
+      navigateToTab('explore');
     };
   }
 

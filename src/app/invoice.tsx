@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Image, Alert } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, Image, Alert, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
@@ -8,6 +8,10 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as Clipboard from 'expo-clipboard';
 import { useBuild, getSlotLabel } from '../context/BuildContext';
 import PayComLogo from '../components/PayComLogo';
+import {
+  ensureLocalNotificationPermission,
+  triggerInstantNotification,
+} from '../services/notificationService';
 
 export default function InvoiceScreen() {
   const insets = useSafeAreaInsets();
@@ -106,6 +110,31 @@ export default function InvoiceScreen() {
       router.replace('/(tabs)/explore');
     }
   };
+
+  const handleConfirmPayment = useCallback(async () => {
+    void triggerHaptic('success');
+
+    if (Platform.OS !== 'web') {
+      try {
+        const granted = await ensureLocalNotificationPermission();
+        if (granted) {
+          await triggerInstantNotification(
+            isEn ? 'Payment Confirmed' : 'Konfirmasi Pembayaran',
+            isEn ? 'Order is being processed' : 'Pesanan sedang diproses',
+            { screen: '/invoice', orderId: 'PC-8891' }
+          );
+          return;
+        }
+      } catch {
+        // Fallback ke Alert jika izin/notifikasi gagal
+      }
+    }
+
+    Alert.alert(
+      isEn ? 'Payment Confirmed' : 'Konfirmasi Pembayaran',
+      isEn ? 'Order is being processed' : 'Pesanan sedang diproses'
+    );
+  }, [isEn, triggerHaptic]);
 
   return (
     <View className="flex-1 bg-white" style={{ paddingTop: Math.max(insets.top, 14) }}>
@@ -406,13 +435,13 @@ export default function InvoiceScreen() {
             </TouchableOpacity>
 
             <TouchableOpacity
-              onPress={handleClose}
+              onPress={handleConfirmPayment}
               activeOpacity={0.88}
               className="w-full h-[54px] rounded-full bg-[#FE6900] items-center justify-center flex-row gap-2"
             >
               <MaterialIcons name="check" size={19} color="#FFFFFF" />
               <Text className="text-[14px] font-bold text-white">
-                {isEn ? 'Done & Back' : 'Selesai & Kembali'}
+                {isEn ? 'Confirm Payment' : 'Konfirmasi Pembayaran'}
               </Text>
             </TouchableOpacity>
           </View>

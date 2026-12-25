@@ -347,7 +347,7 @@ export function BuildProvider({ children }: { children: React.ReactNode }) {
           await Notifications.dismissNotificationAsync(BUILD_READY_NOTIF_ID).catch(() => {});
         }
       } catch {
-        // Abaikan jika modul notifikasi tidak tersedia
+        
       }
     };
 

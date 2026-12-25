@@ -42,7 +42,9 @@ export default function SimulationScreen() {
   const [benchmarkReport, setBenchmarkReport] = useState<RigBenchmarkReport | null>(null);
   const [benchmarkError, setBenchmarkError] = useState<string | null>(null);
   const [liveFps, setLiveFps] = useState<number>(60);
-  const [appState, setAppState] = useState<AppStateStatus>(AppState.currentState);
+  const [appState, setAppState] = useState<AppStateStatus>(
+    (AppState.currentState as AppStateStatus | null | undefined) ?? 'active'
+  );
 
   useEffect(() => {
     if (!isBenchmarking && !benchmarkReport && !benchmarkError) {
